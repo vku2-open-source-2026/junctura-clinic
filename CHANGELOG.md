@@ -9,7 +9,11 @@ All notable changes to Junctura Clinic are recorded here. The format follows
 
 ## Unreleased
 
-- Upgrade to Junctura DX-OS 0.3: capability tickets accept the 0.3 `exceptionalAccess` context; DX-OS 0.3.0 is now required.
+## [0.2.0] - 2026-12-01
+
+- Requires Junctura DX-OS 0.3.0.
+- Upgrade to Junctura DX-OS 0.3: capability tickets accept the 0.3 `exceptionalAccess` context.
+- `0.0.0` was a development scaffold and was never tagged or released; `0.1.0` was released as `v0.1.0`.
 
 ## 0.1.0 - 2026-11-12
 
