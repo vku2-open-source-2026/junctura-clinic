@@ -113,6 +113,19 @@ test("the purpose and emergency rules of the contract are enforced", async () =>
   } finally { await Promise.all([wrongPurpose.close(), emergency.close(), noSubject.close()]); }
 });
 
+test("the 0.3 exceptional-access context follows the contract's emergency rules", async () => {
+  const app = await start({ context: { purpose: "treatment", dataSubject: "s-1", exceptionalAccess: true } });
+  try {
+    assert.equal((await app.call("allergy-list")).status, 200);
+    assert.deepEqual(await app.call("vaccination-history"), { status: 403, body: { error: "emergency_not_allowed" } });
+    const [entry] = app.data.audit({ limit: 1 });
+    const detail = JSON.parse(entry.detail);
+    assert.equal(detail.capability, "vaccination-history");
+    assert.equal(detail.emergency, true);
+    assert.equal(detail.outcome, "refused:emergency_not_allowed");
+  } finally { await app.close(); }
+});
+
 test("bad input is refused before the ticket is spent", async () => {
   const app = await start({ context: { purpose: "referral_intake", dataSubject: "s-1" } });
   try {

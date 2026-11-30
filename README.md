@@ -124,7 +124,7 @@ flowchart TB
   CAP -. đổi vé .-> J
 ```
 
-Clinic không gọi thẳng ứng dụng khác và không đọc cơ sở dữ liệu của ứng dụng khác; mọi trao đổi đi qua Junctura. Kho dữ liệu của Tầng 1 không hỗ trợ tìm kiếm, lọc nhiều tiêu chí và báo cáo, nên dữ liệu khám nằm trong SQLite cục bộ của trạm; Tầng 1 giữ định danh, đồng thuận và nhật ký chuỗi băm.
+Clinic không gọi thẳng ứng dụng khác và không đọc cơ sở dữ liệu của ứng dụng khác; mọi trao đổi đi qua Junctura. Kho dữ liệu của Tầng 1 không hỗ trợ tìm kiếm, lọc nhiều tiêu chí và báo cáo, nên dữ liệu khám nằm trong SQLite cục bộ của trạm; Tầng 1 giữ định danh, đồng thuận và nhật ký chuỗi băm. Clinic chỉ đổi vé gọi bằng token dịch vụ backend của chính mình; ứng dụng không gọi Core thay mặt người dùng nên không cần token ủy quyền.
 
 ### Một lần Hospital xin dữ liệu diễn ra thế nào
 
@@ -194,7 +194,7 @@ Số lần và thời điểm bệnh viện xem phiếu lấy từ nhật ký c�
 
 ## Bắt đầu nhanh
 
-**Yêu cầu:** Git, Node.js 24 (xem `.node-version`). Chạy đủ cả hệ thống cần thêm Docker, [junctura-dxos](https://github.com/vku2-open-source-2026/junctura-dxos) đang chạy (`npm run local:up`) và [junctura-health](https://github.com/vku2-open-source-2026/junctura-health) đã chạy `npm run demo:setup`. Hai repo này nằm cạnh thư mục Clinic; nếu ở nơi khác, đặt `JUNCTURA_HEALTH_DIR`.
+**Yêu cầu:** Git, Node.js 24 (xem `.node-version`). Chạy đủ cả hệ thống cần thêm Docker, [junctura-dxos](https://github.com/vku2-open-source-2026/junctura-dxos) phiên bản **0.3.0** trở lên đang chạy (`npm run local:up`) và [junctura-health](https://github.com/vku2-open-source-2026/junctura-health) đã chạy `npm run demo:setup`. Hai repo này nằm cạnh thư mục Clinic; nếu ở nơi khác, đặt `JUNCTURA_HEALTH_DIR`.
 
 ```sh
 git clone https://github.com/vku2-open-source-2026/junctura-clinic.git
@@ -298,6 +298,7 @@ Thư viện bên thứ ba được khai trong `package.json` và `package-lock.j
 | --- | --- |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Quy trình đóng góp, quy tắc bắt buộc |
 | [CHANGELOG.md](CHANGELOG.md) | Lịch sử thay đổi |
+| [docs/UPGRADE-0.3-CHECK.md](docs/UPGRADE-0.3-CHECK.md) | Đối chiếu lời gọi DX-OS với hợp đồng 0.3.0 |
 | [SECURITY.md](SECURITY.md) | Cách báo lỗ hổng bảo mật |
 | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Quy tắc ứng xử |
 | [THIRD-PARTY.md](THIRD-PARTY.md) | Thư viện bên thứ ba, giấy phép, dịch vụ ngoài tùy chọn |
