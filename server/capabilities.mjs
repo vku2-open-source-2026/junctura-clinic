@@ -13,6 +13,9 @@ const MAX_BODY = 64 * 1024;
 const NO_DIAGNOSIS = Object.freeze({ code: "", name: "Chưa ghi chẩn đoán" });
 const SERVICE = Object.freeze({ username: "junctura", displayName: "Junctura" });
 
+/** 0.3 renamed the request context field to `exceptionalAccess`; Core seals both as `emergency`. */
+const emergencyOf = context => context?.emergency === true || context?.exceptionalAccess === true;
+
 const diagnosisOf = value => (value ? { code: value.code ?? "", name: value.name } : { ...NO_DIAGNOSIS });
 const pick = (item, keys) => Object.fromEntries(keys.map(key => [key, item[key]]));
 
@@ -91,7 +94,7 @@ export function createCapabilityHandler({ data, junctura, now = () => new Date()
   /** One audit line per call: which capability, for what purpose, how it ended. Never the data itself. */
   const record = (slug, context, patientId, outcome, reference) =>
     data.log(SERVICE, "capability.call", patientId ?? null,
-      JSON.stringify({ capability: slug, purpose: context?.purpose ?? null, emergency: context?.emergency === true, outcome, ...(reference && { reference }) }));
+      JSON.stringify({ capability: slug, purpose: context?.purpose ?? null, emergency: emergencyOf(context), outcome, ...(reference && { reference }) }));
 
   async function answer(req) {
     const slug = /^\/capabilities\/([a-z0-9-]+)$/.exec(new URL(req.url, "http://localhost").pathname)?.[1];
@@ -114,7 +117,8 @@ export function createCapabilityHandler({ data, junctura, now = () => new Date()
     if (!ticket?.active) throw new Refusal(403, "ticket_not_active");
     const context = ticket.context;
 
-    const policy = checkContext(contract, context);
+    // `checkContext` from health-contracts 1.1.0 reads `emergency`; also accept the 0.3 field.
+    const policy = checkContext(contract, { ...context, emergency: emergencyOf(context) });
     if (!policy.allowed) {
       record(slug, context, null, `refused:${policy.reason}`);
       throw new Refusal(403, policy.reason);
