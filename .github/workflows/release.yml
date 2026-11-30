@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 name: Release
 
-# Push a tag `vX.Y.Z` (same version as package.json, with a `## X.Y.Z` section in CHANGELOG.md) to build
+# Push a tag `vX.Y.Z` (same version as package.json, with a `## [X.Y.Z]` section in CHANGELOG.md) to build
 # the source package junctura-clinic-X.Y.Z.tar.gz and publish it as a GitHub Release.
 on:
   push:
@@ -34,8 +34,8 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           package="$(node -p "require('./package.json').version")"
           if [ "$version" != "$package" ]; then echo "Tag $GITHUB_REF_NAME does not match package.json version $package"; exit 1; fi
-          awk -v v="$version" 'index($0, "## " v) == 1 { found = 1; next } /^## / { found = 0 } found' CHANGELOG.md > release-notes.md
-          if [ ! -s release-notes.md ]; then echo "CHANGELOG.md has no '## $version' section"; exit 1; fi
+          awk -v v="$version" 'index($0, "## [" v "]") == 1 || index($0, "## " v) == 1 { found = 1; next } /^## / { found = 0 } found' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then echo "CHANGELOG.md has no '## [$version]' or '## $version' section"; exit 1; fi
       - name: Build from source (proves the package builds from a clean checkout)
         run: |
           npm ci

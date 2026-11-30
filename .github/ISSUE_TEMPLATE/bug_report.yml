@@ -25,7 +25,7 @@ body:
     id: version
     attributes:
       label: Phiên bản / commit
-      placeholder: v0.1.0 hoặc mã commit
+      placeholder: v0.2.0 hoặc mã commit
   - type: textarea
     id: env
     attributes:
