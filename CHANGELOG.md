@@ -9,6 +9,8 @@ All notable changes to Junctura Clinic are recorded here. The format follows
 
 ## Unreleased
 
+## [0.2.1] - 2026-12-01
+
 ### Fixed
 
 - Storage goes through Junctura DX-OS `/v2/data` (`clinic_*` collections declared at startup, `Idempotency-Key` on creates, `If-Match` on updates); local SQLite, `CLINIC_DB`, the data directory and the data volume are gone. Demo records are loaded with `npm run seed`.
