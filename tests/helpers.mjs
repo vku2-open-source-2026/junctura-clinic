@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
-import { createSign, generateKeyPairSync } from "node:crypto";
+import { createSign, generateKeyPairSync, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { createApp } from "../server/app.mjs";
 import { buildClinicData } from "../server/data.mjs";
@@ -56,14 +56,116 @@ export const fixture = {
   },
 };
 
+const failure = (status, code) => Object.assign(new Error(code), { status, code });
+
+/**
+ * A small in-memory stand-in for Junctura DX-OS `/v2/data` and `/v2/data-schemas`.
+ * It enforces the contract the app relies on: ETags on reads, If-Match on updates,
+ * an Idempotency-Key on creates, and cursor pagination.
+ */
+export function createFakeCore({ pageSize = 100 } = {}) {
+  const collections = new Map();
+  const schemas = new Map();
+  const receipts = new Map();
+  const requests = [];
+  let sequence = 0;
+  const collectionOf = name => { if (!collections.has(name)) collections.set(name, []); return collections.get(name); };
+  const etagOf = record => `"record-${record.id}-${record.version}"`;
+  const envelope = (record, versioned = false) => ({
+    id: record.id, collection: record.collection, data: structuredClone(record.data), created_at: record.created_at,
+    ...(versioned && { version: record.version }),
+  });
+  const respond = (body, status = 200, headers = {}) => new Response(body === undefined ? null : JSON.stringify(body), {
+    status, headers: { "content-type": "application/json", ...headers },
+  });
+
+  async function request(path, { method = "GET", json, ifMatch, idempotencyKey } = {}) {
+    requests.push({ path, method, ifMatch, idempotencyKey, json });
+    const url = new URL(path, "http://core.test");
+    if (method === "PUT" && url.pathname.startsWith("/v2/data-schemas/")) {
+      const collection = decodeURIComponent(url.pathname.slice("/v2/data-schemas/".length));
+      // The same required policy fields as Core's parseCollectionSchema.
+      if (!json || typeof json !== "object" || json.schema?.type !== "object" ||
+        !["indexed", "uniqueKey", "searchable", "sensitive"].every(key => Object.hasOwn(json, key)) ||
+        !Array.isArray(json.indexed) || !Array.isArray(json.searchable) || !Array.isArray(json.sensitive) ||
+        !(json.uniqueKey === null || typeof json.uniqueKey === "string")) {
+        throw failure(400, "invalid_schema");
+      }
+      schemas.set(collection, structuredClone(json));
+      return respond({ collection, schema: json.schema }, 200);
+    }
+    const match = /^\/v2\/data\/([a-z][a-z0-9_-]{0,62})(?:\/([^/]+))?$/.exec(url.pathname);
+    if (!match) throw failure(404, "not_found");
+    const collection = match[1];
+    const encodedId = match[2];
+    if (!encodedId) {
+      if (method === "GET") {
+        const all = collectionOf(collection);
+        const limit = Math.min(Number(url.searchParams.get("limit") ?? 100) || 100, pageSize);
+        const offset = Number(url.searchParams.get("cursor") ?? 0) || 0;
+        const slice = all.slice(offset, offset + limit);
+        return respond({
+          items: slice.map(record => envelope(record)),
+          nextCursor: offset + limit < all.length ? String(offset + limit) : null,
+        });
+      }
+      if (method === "POST") {
+        if (!idempotencyKey) throw failure(400, "idempotency_required");
+        const digest = JSON.stringify(json);
+        const prior = receipts.get(idempotencyKey);
+        if (prior) {
+          if (prior.digest !== digest) throw failure(422, "idempotency_key_reused");
+          return respond({ ...envelope(prior.record, true), replayed: true }, 200, { etag: etagOf(prior.record) });
+        }
+        const record = { id: randomUUID(), collection, data: structuredClone(json.data), version: 1, created_at: new Date(Date.UTC(2026, 0, 1) + sequence++ * 1000).toISOString() };
+        collectionOf(collection).push(record);
+        receipts.set(idempotencyKey, { digest, record });
+        return respond({ ...envelope(record, true), version: record.version }, 201, { etag: etagOf(record) });
+      }
+      throw failure(405, "method_not_allowed");
+    }
+    const id = decodeURIComponent(encodedId);
+    const record = collectionOf(collection).find(item => item.id === id);
+    if (!record) throw failure(404, "not_found");
+    if (method === "GET") return respond({ ...envelope(record), version: record.version }, 200, { etag: etagOf(record) });
+    if (method === "PATCH") {
+      if (ifMatch !== etagOf(record)) throw failure(412, "precondition_failed");
+      record.data = structuredClone(json.data);
+      record.version += 1;
+      return respond({ ...envelope(record), version: record.version }, 200, { etag: etagOf(record) });
+    }
+    if (method === "DELETE") {
+      if (ifMatch !== etagOf(record)) throw failure(412, "precondition_failed");
+      collectionOf(collection).splice(collectionOf(collection).indexOf(record), 1);
+      return respond(undefined, 204);
+    }
+    throw failure(405, "method_not_allowed");
+  }
+
+  return {
+    requests,
+    schemas,
+    records: collection => collectionOf(collection),
+    createRecord: async (collection, data) => {
+      const response = await request(`/v2/data/${collection}`, { method: "POST", json: { data }, idempotencyKey: randomUUID() });
+      return response.json();
+    },
+    getRecord: async (collection, id) => (await request(`/v2/data/${collection}/${encodeURIComponent(id)}`)).json(),
+    request,
+  };
+}
+
 /** Starts the real app on an ephemeral port with a fake identity provider key set. */
-export async function startApp({ staticDir = "/nonexistent", file = ":memory:", summarizer } = {}) {
+export async function startApp({ staticDir = "/nonexistent", summarizer, client = createFakeCore(), today = TODAY, clinic = fixture.clinic, accounts = fixture.accounts } = {}) {
   const signer = makeSigner();
   const config = { issuer: ISSUER, webClientId: CLIENT, staticDir };
   const verifier = createVerifier({ issuer: ISSUER, clientId: CLIENT, getJson: async () => ({ keys: [signer.jwk] }) });
-  const data = buildClinicData({ ...fixture, today: TODAY, file });
+  const data = await buildClinicData({ client, clinic, accounts, today });
   const server = createServer(createApp({ config, data, verifier, summarizer }));
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
-  return { signer, base, data, close: () => new Promise(resolve => server.close(resolve).on("close", () => data.close())) };
+  return {
+    signer, base, data, client,
+    close: () => new Promise(resolve => server.close(resolve).on("close", () => data.close())),
+  };
 }

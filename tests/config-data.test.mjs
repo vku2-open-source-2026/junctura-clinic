@@ -6,10 +6,11 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { loadConfig } from "../server/config.mjs";
-import { buildClinicData, fold, loadClinicData } from "../server/data.mjs";
+import { buildClinicData, fold } from "../server/data.mjs";
 import { parseEnv } from "../server/env.mjs";
 import { dosesDue } from "../server/vaccines.mjs";
-import { fixture } from "./helpers.mjs";
+import { createFakeCore, fixture } from "./helpers.mjs";
+import { seedFromHealthDir } from "../scripts/seed.mjs";
 
 test("parseEnv reads KEY=VALUE lines and ignores comments", () => {
   assert.deepEqual(parseEnv("# c\nA=1\n B = \"two words\" \n\nC='x'\n#D=4\n"), { A: "1", B: "two words", C: "x" });
@@ -38,12 +39,12 @@ test("fold ignores case and Vietnamese diacritics", () => {
   assert.equal(fold("Đặng Nguyễn Thị Bình"), "dang nguyen thi binh");
 });
 
-test("clinic data separates staff from patients and hides subjects", () => {
-  const data = buildClinicData(fixture);
+test("clinic data separates staff from patients and hides subjects", async () => {
+  const data = await buildClinicData({ client: createFakeCore(), ...fixture });
   assert.deepEqual([...data.staff.keys()], ["ysi.tramyte", "letan.tram", "khach.tram"]);
-  assert.equal(data.list().length, 2);
-  assert.equal(data.get("P0001").referrals[0].referralId, "CT-1");
-  assert.equal(data.get("nope"), null);
+  assert.equal((await data.list()).length, 2);
+  assert.equal((await data.get("P0001")).referrals[0].referralId, "CT-1");
+  assert.equal(await data.get("nope"), null);
 });
 
 test("dosesDue lists the next dose of a series and the yearly repeat, and nothing else", () => {
@@ -59,14 +60,14 @@ test("dosesDue lists the next dose of a series and the yearly repeat, and nothin
 
 const healthDir = resolve(process.env.JUNCTURA_HEALTH_DIR ?? "../junctura-health");
 test("the shared synthetic dataset loads when junctura-health is available", { skip: !existsSync(join(healthDir, "seed/generate.mjs")) && "junctura-health checkout not found" }, async () => {
-  const data = await loadClinicData({ healthDir, today: "2026-11-01" });
-  assert.equal(data.list().length, 50);
+  const data = await seedFromHealthDir({ healthDir, client: createFakeCore(), today: "2026-11-01" });
+  assert.equal((await data.list()).length, 50);
   assert.ok(data.staff.has("ysi.tramyte"));
-  const an = data.get("P0001");
+  const an = await data.get("P0001");
   assert.equal(an.patientName, "Nguyễn Văn An");
   assert.equal(an.allergies[0].substance, "Penicillin");
   assert.equal(an.allergies[0].severity, "severe");
   assert.equal("subject" in an, false);
-  const later = await loadClinicData({ healthDir, today: "2026-12-02" });
-  assert.equal(later.get("P0001").encounters.at(-1).date, "2026-11-28", "dates move with the demo day");
+  const later = await seedFromHealthDir({ healthDir, client: createFakeCore(), today: "2026-12-02" });
+  assert.equal((await later.get("P0001")).encounters.at(-1).date, "2026-11-28", "dates move with the demo day");
 });

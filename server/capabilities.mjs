@@ -120,23 +120,23 @@ export function createCapabilityHandler({ data, junctura, now = () => new Date()
     // `checkContext` from health-contracts 1.1.0 reads `emergency`; also accept the 0.3 field.
     const policy = checkContext(contract, { ...context, emergency: emergencyOf(context) });
     if (!policy.allowed) {
-      record(slug, context, null, `refused:${policy.reason}`);
+      await record(slug, context, null, `refused:${policy.reason}`);
       throw new Refusal(403, policy.reason);
     }
-    const patientId = data.patientIdBySubject(context.dataSubject);
-    const patient = patientId && data.get(patientId);
+    const patientId = await data.patientIdBySubject(context.dataSubject);
+    const patient = patientId && await data.get(patientId);
     const stamp = now();
     const output = patient && PROJECTIONS[slug](patient, { input, facility: data.facility, now: stamp.toISOString() });
     if (!output) {
-      record(slug, context, patientId, "no_record", input.referralId);
+      await record(slug, context, patientId, "no_record", input.referralId);
       throw new Refusal(404, "no_record");
     }
     const outputIssues = validateValue(contract.outputSchema, output);
     if (outputIssues.length) {
-      record(slug, context, patientId, "data_error");
+      await record(slug, context, patientId, "data_error");
       throw new Refusal(500, "output_does_not_fit_contract", outputIssues);
     }
-    record(slug, context, patientId, "answered", input.referralId);
+    await record(slug, context, patientId, "answered", input.referralId);
     return { output };
   }
 

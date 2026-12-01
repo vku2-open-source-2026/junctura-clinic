@@ -8,7 +8,7 @@ import { createApp } from "./app.mjs";
 import { createSummarizer } from "./ai.mjs";
 import { PROVIDED, createCapabilityHandler } from "./capabilities.mjs";
 import { loadConfig } from "./config.mjs";
-import { loadClinicData } from "./data.mjs";
+import { createClinicData } from "./data.mjs";
 import { createVerifier } from "./jwt.mjs";
 
 let config;
@@ -19,8 +19,17 @@ try {
   process.exit(1);
 }
 
-const data = await loadClinicData({ healthDir: config.healthDir, file: config.dbFile }).catch(error => {
-  console.error(`Cannot load the demo data from ${config.healthDir}: ${error.message}\nClone junctura-health next to this repository or set JUNCTURA_HEALTH_DIR.`);
+if (!config.junctura) {
+  console.error("JUNCTURA_URL, JUNCTURA_APP_CLIENT_ID and JUNCTURA_APP_CLIENT_SECRET are required: Clinic keeps every record in Junctura DX-OS.");
+  process.exit(1);
+}
+const client = createJuncturaClient({
+  baseUrl: config.junctura.baseUrl,
+  clientId: config.junctura.clientId,
+  clientSecret: config.junctura.clientSecret,
+});
+const data = await createClinicData({ client }).catch(error => {
+  console.error(`Cannot open the Clinic records in Junctura DX-OS: ${error.message}\nCheck the app credentials and run \`npm run seed\` once.`);
   process.exit(1);
 });
 const portFlag = process.argv.indexOf("--port");
@@ -35,7 +44,7 @@ server.listen(config.port, config.host, () => {
 // Provider side: Junctura calls these over HTTPS with a one-use ticket (see capabilities.mjs).
 let provider;
 if (config.junctura && config.provider) {
-  const handler = createCapabilityHandler({ data, junctura: createJuncturaClient(config.junctura) });
+  const handler = createCapabilityHandler({ data, junctura: client });
   provider = createSecureServer({ cert: readFileSync(config.provider.certFile), key: readFileSync(config.provider.keyFile) }, handler);
   provider.listen(config.provider.port, config.provider.host, () => {
     console.log(`Providing ${PROVIDED.map(item => item.slug).join(", ")} on https://${config.provider.host}:${provider.address().port}`);

@@ -1,12 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import test from "node:test";
 import { buildClinicData } from "../server/data.mjs";
-import { TODAY, fixture, startApp } from "./helpers.mjs";
+import { TODAY, createFakeCore, fixture, startApp } from "./helpers.mjs";
 
 const call = async (app, method, path, body, { token = app.signer.sign() } = {}) => {
   const response = await fetch(app.base + path, {
@@ -204,15 +201,15 @@ test("the rule-based summary is off until enabled and never claims more than the
   });
 });
 
-test("data survives a restart and the seed is loaded only once", () => {
-  const file = join(mkdtempSync(join(tmpdir(), "clinic-db-")), "clinic.db");
-  const first = buildClinicData({ ...fixture, today: TODAY, file });
+test("data survives a restart and the seed is loaded only once", async () => {
+  const client = createFakeCore();
+  const first = await buildClinicData({ client, ...fixture, today: TODAY });
   const by = { username: "ysi.tramyte", displayName: "Y sĩ Lê Thị Hoa" };
-  first.createPatient({ patientName: "Lê Văn Cường", birthYear: 1990, sex: "male", ward: "Hòa Khánh Bắc" }, by);
-  first.close();
-  const second = buildClinicData({ ...fixture, clinic: { ...fixture.clinic, patients: [] }, today: TODAY, file });
-  assert.equal(second.list().length, 3);
-  assert.equal(second.audit()[0].action, "patient.create");
+  await first.createPatient({ patientName: "Lê Văn Cường", birthYear: 1990, sex: "male", ward: "Hòa Khánh Bắc" }, by);
+  await first.close();
+  const second = await buildClinicData({ client, ...fixture, clinic: { ...fixture.clinic, patients: [] }, today: TODAY });
+  assert.equal((await second.list()).length, 3);
+  assert.equal((await second.audit())[0].action, "patient.create");
   assert.equal(second.facility, fixture.clinic.facility);
-  second.close();
+  await second.close();
 });

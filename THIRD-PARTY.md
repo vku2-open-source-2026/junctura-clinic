@@ -19,7 +19,7 @@ Cùng giấy phép Apache-2.0, do nhóm dự án phát hành.
 
 ## 2. Thư viện đi cùng bản build giao diện
 
-Các gói này được đóng vào `web/dist` khi chạy `npm run build`. Máy chủ Node.js không dùng thư viện ngoài nào ngoài hai gói Junctura ở trên (SQLite lấy từ `node:sqlite` có sẵn trong Node).
+Các gói này được đóng vào `web/dist` khi chạy `npm run build`. Máy chủ Node.js không dùng thư viện ngoài nào ngoài hai gói Junctura ở trên; dữ liệu nằm trên Junctura DX-OS, không có thư viện cơ sở dữ liệu cục bộ.
 
 | Gói | Phiên bản | Giấy phép | Dùng để |
 | --- | --- | --- | --- |
