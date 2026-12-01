@@ -11,11 +11,13 @@ theo chỗ ứng dụng gọi SDK và phiên bản SDK đang dùng.
 
 ## Tóm tắt
 
-Clinic giữ dữ liệu khám trong SQLite cục bộ, không dùng `/v2/data`, `/v2/objects`,
-workflow hay đồng thuận của Core. Ứng dụng chỉ dùng Junctura để:
+Clinic giữ dữ liệu khám trong các collection `clinic_*` của chính mình trên
+Core qua `/v2/data` (schema khai báo desired-state bằng `/v2/data-schemas`), không
+dùng SQLite hay file dữ liệu cục bộ. Ứng dụng dùng Junctura để:
 
 1. đăng nhập nhân viên bằng OIDC (trình duyệt + JWKS ở máy chủ);
-2. đổi vé gọi năng lực một lần khi Hospital/Pharmacy gọi bốn năng lực của Clinic.
+2. đọc/ghi bản ghi nghiệp vụ qua `/v2/data` bằng token dịch vụ backend;
+3. đổi vé gọi năng lực một lần khi Hospital/Pharmacy gọi bốn năng lực của Clinic.
 
 Vì vậy không có thao tác Core thay mặt người dùng, không cần `POST /v1/token-exchange`,
 và không cần thay đổi bản ghi/tệp theo `resource_unit`.
@@ -23,7 +25,7 @@ và không cần thay đổi bản ghi/tệp theo `resource_unit`.
 | Hạng mục 0.3 | Trạng thái trong Clinic |
 | --- | --- |
 | Token exchange và ủy quyền | Không áp dụng. Clinic không gọi Core thay mặt nhân viên; token đăng nhập chỉ được máy chủ Clinic xác minh chữ ký, không chuyển tiếp tới Core. Đổi vé gọi tiếp tục dùng token dịch vụ của ứng dụng. |
-| Cách ly theo `resource_unit` | Không áp dụng. Dữ liệu khám nằm trong SQLite của trạm, không phải `/v2/data` hay `/v2/objects`. |
+| Cách ly theo `resource_unit` | Không áp dụng. Bản ghi `/v2/data` thuộc sở hữu của ứng dụng Clinic; Clinic không gửi hay chọn `resource_unit`. |
 | Đồng thuận theo đơn vị nhận | Không áp dụng ở phía tạo đồng thuận. Clinic là bên cung cấp năng lực; Core kiểm đồng thuận và gửi bối cảnh đã xác thực trong vé. Bối cảnh `dataSubjectKind: canonical` dùng subjectId do operator gán, có thể khác subject đăng nhập mà Clinic đang lưu — xem mục 3. |
 | BPMN do tenant đăng | Không áp dụng. Clinic không có quy trình nghiệp vụ, không đăng hay chạy BPMN. |
 | Hoàn thành tác vụ có `taskId` | Không áp dụng. Clinic không làm việc với task/execution. |
@@ -41,8 +43,10 @@ và không cần thay đổi bản ghi/tệp theo `resource_unit`.
 | `POST /protocol/openid-connect/token` (authorization code và refresh, trình duyệt) | `web/src/auth.ts:46` | Giữ | Token đăng nhập vẫn do Keycloak cấp cho client PKCE công khai của Clinic. |
 | `GET /protocol/openid-connect/logout` (trình duyệt) | `web/src/auth.ts:33` | Giữ | Đăng xuất không đổi. |
 | `GET /protocol/openid-connect/certs` (JWKS) | `server/jwt.mjs:37` | Giữ | Máy chủ tự xác minh RS256, issuer và audience của token đăng nhập; không gửi token người dùng tới Core. |
-| `POST /identity/realms/junctura/protocol/openid-connect/token` (client credentials, SDK) | `server/main.mjs:38` gọi `createJuncturaClient`; SDK `@junctura/server-client` 0.1.0 tự lấy và cache token | Giữ | Token dịch vụ backend vẫn hợp lệ cho tác vụ provider thuần túy. 0.3 SDK cho phép truyền `issuer`; mặc định `/identity/realms/junctura` không đổi nên không cần cấu hình thêm. |
+| `POST /identity/realms/junctura/protocol/openid-connect/token` (client credentials, SDK) | `server/main.mjs:26` gọi `createJuncturaClient`; SDK `@junctura/server-client` 0.1.0 tự lấy và cache token | Giữ | Token dịch vụ backend vẫn hợp lệ cho tác vụ provider thuần túy. 0.3 SDK cho phép truyền `issuer`; mặc định `/identity/realms/junctura` không đổi nên không cần cấu hình thêm. |
 | `POST /v1/capability-authorizations/introspect` (`redeemTicket`, body `{ticket, invocationId, inputDigest}`) | `server/capabilities.mjs:113` | Giữ | Đường dẫn, security và hình dạng request không đổi giữa 0.2.0 và 0.3.0. Vé trả `{active:false}` hoặc `{active:true, expiresAt, context}`; Clinic chỉ cần `active` và `context`. |
+| `PUT /v2/data-schemas/{collection}` | `server/records.mjs` (`registerSchema`), gọi từ `server/data.mjs` | Mới | Khai báo desired-state schema cho từng collection `clinic_*` trước khi đọc/ghi. |
+| `GET/POST /v2/data/{collection}`, `GET/PATCH/DELETE /v2/data/{collection}/{id}` | `server/records.mjs` (`listRecords`, `createRecord`, `readRecord`, `patchRecord`, `deleteRecord`) | Mới | Bản ghi nghiệp vụ của Clinic; đọc theo cursor v2, ghi mới có `Idempotency-Key`, sửa/xóa có `If-Match` với ETag vừa đọc. |
 
 ### Bối cảnh vé gọi năng lực
 
@@ -58,12 +62,12 @@ và không cần thay đổi bản ghi/tệp theo `resource_unit`.
 
 | Lời gọi | Trạng thái | Lý do |
 | --- | --- | --- |
-| `POST /v1/token-exchange` | Không áp dụng | Clinic không gọi Core thay mặt nhân viên. Mọi thao tác người dùng đi qua API nội bộ và SQLite của trạm. |
-| `/v2/data*`, `/v2/data-schemas*`, `/v2/data-masking*`, `/v2/objects*` | Không áp dụng | Hồ sơ khám nằm trong SQLite cục bộ; Clinic không lưu bản ghi/tệp trên Core. |
+| `POST /v1/token-exchange` | Không áp dụng | Clinic không gọi Core thay mặt nhân viên. Mọi thao tác người dùng đi qua API nội bộ dùng token dịch vụ backend cho `/v2/data`. |
+| `/v2/data-masking*`, `/v2/objects*` | Không áp dụng | Clinic không đặt chính sách che trường và không lưu tệp; chỉ dùng bản ghi `/v2/data`. |
 | `/v1/me/consents`, `/v1/me/resource-consents`, `/v1/resource-consent-requests` | Không áp dụng | Clinic là provider; đồng thuận do Core và ứng dụng tiêu thụ quản lý. |
 | `/v1/workflows/*` (definition, execution, task, aggregate) | Không áp dụng | Clinic không có quy trình BPMN. |
 | `/v1/emergency-accesses*`, `/v1/exceptional-accesses*` | Không áp dụng | Clinic không có màn hình hậu kiểm truy cập ngoại lệ. |
-| `/v1/audit-events*`, `/v1/search`, `/v1/events`, `/v1/queues/*` | Không áp dụng | Nhật ký của Clinic là SQLite cục bộ; không dùng các route này. |
+| `/v1/audit-events*`, `/v1/search`, `/v1/events`, `/v1/queues/*` | Không áp dụng | Nhật ký thao tác của Clinic là collection `clinic_audit` của chính ứng dụng; không dùng các route này. |
 
 ## 2. Mã lỗi
 
@@ -101,13 +105,13 @@ khi đọc hồ sơ.
 | Mục | Đã làm trong repo | Còn phụ thuộc stack thật |
 | --- | --- | --- |
 | 1. Token exchange | Xác nhận không áp dụng: Clinic không gọi Core thay mặt người dùng. Đổi vé vẫn dùng token dịch vụ. | Không cần smoke token exchange cho Clinic. |
-| 2. `resource_unit` | Xác nhận không áp dụng: dữ liệu cục bộ, không gửi đơn vị trong body/header. | Không có bản ghi Core nào của Clinic cần ánh xạ đơn vị. |
+| 2. `resource_unit` | Xác nhận không áp dụng: bản ghi `/v2/data` thuộc ứng dụng, không gửi đơn vị trong body/header. | Không có bản ghi Core nào của Clinic cần ánh xạ đơn vị. |
 | 3. Đồng thuận theo đơn vị nhận | Không tạo đồng thuận; bối cảnh vé đã được Core xác thực. | Kiểm Hospital/Pharmacy xin dữ liệu bằng đồng thuận `recipientUnit`: xác nhận `dataSubjectKind: canonical` trỏ tới subject hồ sơ cục bộ; nếu khác subject đăng nhập cần ánh xạ thêm. |
 | 4. BPMN tenant tự đăng | Không dùng BPMN. | Không cần. |
 | 5. Hoàn thành task | Không dùng workflow. | Không cần. |
 | 6. Route/hình dạng | Route đổi vé giữ nguyên; bối cảnh 0.3 thêm `exceptionalAccess` đã được xử lý. | Kiểm một vé 0.3 thật có `exceptionalAccess` và `dataSubjectKind`. |
 | 7. Mã lỗi | Provider fail closed với mọi lỗi đổi vé; giữ nguyên mã lỗi nội bộ cho Core. | Thử một 403 cấp cứu (`emergency_not_allowed`) và một 403 `ticket_not_active` thật. |
-| 8. Migration 030–078 | Không có schema Core riêng của Clinic. | Chạy backup/migrate/check:schema-drift trên stack và xác nhận 078. |
+| 8. Migration 030–078 | Có schema collection `clinic_*` do ứng dụng tự đăng ký desired-state; không sửa migration Core. | Chạy backup/migrate/check:schema-drift trên stack và xác nhận 078 trước khi đăng ký schema. |
 | 10. Smoke test | Test tĩnh/unit đã chạy (xem `RESULT.md`). | Đăng nhập, gọi bốn năng lực bằng vé thật, audit và khôi phục theo checklist 0.3. |
 
 ## Ghi chú

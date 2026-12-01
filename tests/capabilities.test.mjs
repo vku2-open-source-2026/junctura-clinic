@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import test from "node:test";
 import { getContract, validateValue } from "@junctura/health-contracts";
 import { PROVIDED, createCapabilityHandler } from "../server/capabilities.mjs";
-import { TODAY, fixture, startApp } from "./helpers.mjs";
+import { TODAY, createFakeCore, fixture, startApp } from "./helpers.mjs";
 import { buildClinicData } from "../server/data.mjs";
 
 const TICKET = `Bearer ${"a".repeat(43)}`;
@@ -13,7 +13,7 @@ const NOW = new Date("2026-11-01T08:00:00.000Z");
 
 /** Starts the real handler; `context` is what the fake Junctura says the ticket allows. */
 async function start({ context = { purpose: "treatment", dataSubject: "s-1" }, redeem } = {}) {
-  const data = buildClinicData({ ...fixture, today: TODAY });
+  const data = await buildClinicData({ client: createFakeCore(), ...fixture, today: TODAY });
   const calls = [];
   const junctura = {
     redeemTicket: redeem ?? (async call => { calls.push(call); return { active: true, context: { tenantId: "t", executionId: "e", ...context } }; }),
@@ -52,7 +52,7 @@ test("an empty allergy list is never reported as none unless staff confirmed it"
   const app = await start({ context: { purpose: "dispensing", dataSubject: "s-2" } });
   try {
     assert.equal((await app.call("allergy-list")).body.output.allergyState, "not-recorded");
-    app.data.setAllergies("P0002", { items: [], noKnownAllergies: true }, { username: "ysi.tramyte" });
+    await app.data.setAllergies("P0002", { items: [], noKnownAllergies: true }, { username: "ysi.tramyte" });
     const confirmed = (await app.call("allergy-list")).body.output;
     assert.deepEqual([confirmed.allergies, confirmed.allergyState], [[], "none-known"]);
   } finally { await app.close(); }
@@ -118,7 +118,7 @@ test("the 0.3 exceptional-access context follows the contract's emergency rules"
   try {
     assert.equal((await app.call("allergy-list")).status, 200);
     assert.deepEqual(await app.call("vaccination-history"), { status: 403, body: { error: "emergency_not_allowed" } });
-    const [entry] = app.data.audit({ limit: 1 });
+    const [entry] = await app.data.audit({ limit: 1 });
     const detail = JSON.parse(entry.detail);
     assert.equal(detail.capability, "vaccination-history");
     assert.equal(detail.emergency, true);
@@ -159,21 +159,21 @@ test("every call is audited with its purpose but never with medical content", as
   const app = await start({ context: { purpose: "treatment", dataSubject: "s-1", emergency: true } });
   try {
     await app.call("allergy-list");
-    const [entry] = app.data.audit({ limit: 1 });
+    const [entry] = await app.data.audit({ limit: 1 });
     assert.equal(entry.action, "capability.call");
     assert.equal(entry.username, "junctura");
     assert.equal(entry.patientId, "P0001");
     assert.deepEqual(JSON.parse(entry.detail), { capability: "allergy-list", purpose: "treatment", emergency: true, outcome: "answered" });
     assert.ok(!JSON.stringify(entry).includes("Penicillin"));
-    assert.equal(app.data.audit({ calls: false }).length, 0, "calls stay out of the staff log");
+    assert.equal((await app.data.audit({ calls: false })).length, 0, "calls stay out of the staff log");
   } finally { await app.close(); }
 });
 
 test("station managers see Junctura calls in their own list, separate from staff actions", async () => {
   const app = await startApp();
   try {
-    app.data.log({ username: "junctura", displayName: "Junctura" }, "capability.call", "P0001", JSON.stringify({ capability: "allergy-list", purpose: "treatment", emergency: true, outcome: "answered" }));
-    app.data.log({ username: "junctura", displayName: "Junctura" }, "capability.call", null, "not json");
+    await app.data.log({ username: "junctura", displayName: "Junctura" }, "capability.call", "P0001", JSON.stringify({ capability: "allergy-list", purpose: "treatment", emergency: true, outcome: "answered" }));
+    await app.data.log({ username: "junctura", displayName: "Junctura" }, "capability.call", null, "not json");
     const read = async path => {
       const response = await fetch(app.base + path, { headers: { authorization: `Bearer ${app.signer.sign()}` } });
       return { status: response.status, body: await response.json() };

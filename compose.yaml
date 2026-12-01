@@ -25,10 +25,6 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      # Demo data and credentials, read only. The database lives in the "clinic-data" volume.
+      # Demo credentials, read only. Every record lives in Junctura DX-OS, not in a volume.
       - ${JUNCTURA_HEALTH_DIR:-../junctura-health}:/junctura-health:ro
-      - clinic-data:/data
     restart: unless-stopped
-
-volumes:
-  clinic-data:

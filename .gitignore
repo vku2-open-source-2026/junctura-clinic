@@ -27,9 +27,3 @@ coverage/
 
 # Release output
 release/
-
-# Local station data (SQLite); never committed
-data/
-*.db
-*.db-wal
-*.db-shm

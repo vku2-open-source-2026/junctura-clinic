@@ -67,7 +67,7 @@ test("the station decides: off by default, the model only when configured and sw
     const fallback = (await call("/api/patients/P0001/summary")).body;
     assert.equal(fallback.kind, "template");
     assert.equal(fallback.notice, "ai-unavailable");
-    assert.ok(app.data.audit({ limit: 3 }).some(entry => entry.detail === "Mô hình AI không trả lời, dùng tóm tắt theo mẫu"));
+    assert.ok((await app.data.audit({ limit: 3 })).some(entry => entry.detail === "Mô hình AI không trả lời, dùng tóm tắt theo mẫu"));
   } finally { await app.close(); }
   const plain = await startApp();
   try {

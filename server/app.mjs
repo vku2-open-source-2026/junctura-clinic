@@ -123,13 +123,13 @@ export function createApp({ config, data, verifier, summarizer }) {
     if (reading) {
       if (path === "/api/me") return [200, { ...user, permissions: ["read", "register", "queue", "exam", "vaccinate", "refer", "audit.read", "report", "settings.write"].filter(item => can(user.role, item)) }];
       need(user, "read");
-      if (path === "/api/patients") return [200, { patients: data.list(url.searchParams.get("q") ?? "") }];
-      if (path === "/api/overview") return [200, data.overview()];
-      if (path === "/api/vaccinations") return [200, { today: data.today, due: data.vaccinesDue() }];
-      if (path === "/api/referrals") return [200, { referrals: data.referrals() }];
-      if (path === "/api/queue") return [200, { today: data.today, queue: data.queueToday(url.searchParams.get("station") || undefined) }];
-      if (path === "/api/stations") return [200, { stations: data.stations() }];
-      if (path === "/api/settings") return [200, { ...data.settings(), aiConfigured: Boolean(summarizer) }];
+      if (path === "/api/patients") return [200, { patients: await data.list(url.searchParams.get("q") ?? "") }];
+      if (path === "/api/overview") return [200, await data.overview()];
+      if (path === "/api/vaccinations") return [200, { today: data.today, due: await data.vaccinesDue() }];
+      if (path === "/api/referrals") return [200, { referrals: await data.referrals() }];
+      if (path === "/api/queue") return [200, { today: data.today, queue: await data.queueToday(url.searchParams.get("station") || undefined) }];
+      if (path === "/api/stations") return [200, { stations: await data.stations() }];
+      if (path === "/api/settings") return [200, { ...(await data.settings()), aiConfigured: Boolean(summarizer) }];
       if ((match = /^\/api\/catalog\/([a-z0-9]+)$/.exec(path))) {
         const items = searchCatalog(match[1], url.searchParams.get("q") ?? "", url.searchParams.get("limit") ?? 8);
         if (!items) throw new DomainError("unknown-catalog", 404);
@@ -140,44 +140,44 @@ export function createApp({ config, data, verifier, summarizer }) {
         const to = url.searchParams.get("to") || today();
         const from = url.searchParams.get("from") || new Date(Date.parse(`${to}T00:00:00Z`) - 29 * 86_400_000).toISOString().slice(0, 10);
         let report;
-        try { report = buildReport(data.db, { from, to, today: today() }); } catch (error) { if (error instanceof RangeError) throw new DomainError(error.message, 422); throw error; }
+        try { report = await buildReport(data, { from, to, today: today() }); } catch (error) { if (error instanceof RangeError) throw new DomainError(error.message, 422); throw error; }
         if (path === "/api/reports") return [200, report];
         const kind = url.searchParams.get("kind") ?? "daily";
         if (!Object.hasOwn(REPORT_KINDS, kind)) throw new DomainError("unknown-report-kind", 422);
-        data.log(user, "report.export", null, `${kind} ${from}..${to}`);
+        await data.log(user, "report.export", null, `${kind} ${from}..${to}`);
         return [200, reportCsv(report, kind), { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="bao-cao-${REPORT_KINDS[kind]}-${from}-${to}.csv"` }];
       }
       if (path === "/api/audit") {
         need(user, "audit.read");
-        return [200, { entries: data.audit({ limit: url.searchParams.get("limit") ?? 100, patientId: url.searchParams.get("patient") || undefined, calls: false }) }];
+        return [200, { entries: await data.audit({ limit: url.searchParams.get("limit") ?? 100, patientId: url.searchParams.get("patient") || undefined, calls: false }) }];
       }
       if (path === "/api/junctura-calls") {
         need(user, "audit.read");
-        return [200, { calls: data.audit({ limit: url.searchParams.get("limit") ?? 100, calls: true }).map(callOf) }];
+        return [200, { calls: (await data.audit({ limit: url.searchParams.get("limit") ?? 100, calls: true })).map(callOf) }];
       }
       if ((match = /^\/api\/patients\/([A-Za-z0-9-]{1,32})\/summary$/.exec(path))) {
-        const station = data.settings();
+        const station = await data.settings();
         if (!station.aiSummary) throw new DomainError("summary-disabled", 409);
-        const lines = data.summaryOf(match[1]);
+        const lines = await data.summaryOf(match[1]);
         if (!lines) throw new DomainError("patient-not-found", 404);
         if (station.aiModel && summarizer) {
           try {
-            const modelLines = await summarizer(data.get(match[1]), data.today);
-            data.log(user, "summary.view", match[1], "Tóm tắt bằng mô hình AI (đã ẩn danh)");
+            const modelLines = await summarizer(await data.get(match[1]), data.today);
+            await data.log(user, "summary.view", match[1], "Tóm tắt bằng mô hình AI (đã ẩn danh)");
             return [200, { kind: "ai", lines: modelLines }];
           } catch (error) {
             console.error(`AI summary failed: ${error.message}`);
-            data.log(user, "summary.view", match[1], "Mô hình AI không trả lời, dùng tóm tắt theo mẫu");
+            await data.log(user, "summary.view", match[1], "Mô hình AI không trả lời, dùng tóm tắt theo mẫu");
             return [200, { kind: "template", lines, notice: "ai-unavailable" }];
           }
         }
-        data.log(user, "summary.view", match[1], "Tóm tắt tự động");
+        await data.log(user, "summary.view", match[1], "Tóm tắt tự động");
         return [200, { kind: "template", lines }];
       }
       if ((match = /^\/api\/patients\/([A-Za-z0-9-]{1,32})$/.exec(path))) {
-        const patient = data.get(match[1]);
+        const patient = await data.get(match[1]);
         if (!patient) throw new DomainError("patient-not-found", 404);
-        data.log(user, "patient.view", match[1]);
+        await data.log(user, "patient.view", match[1]);
         return [200, patient];
       }
       return undefined;
@@ -189,40 +189,40 @@ export function createApp({ config, data, verifier, summarizer }) {
     if (path === "/api/patients") {
       need(user, "register");
       const input = check(body, patientRules);
-      return [201, data.createPatient(input, user)];
+      return [201, await data.createPatient(input, user)];
     }
     if (path === "/api/queue") {
       need(user, "queue");
       const input = check(body, { patientId: text("Người bệnh", { max: 32 }), reason: text("Lý do đến khám", { min: 2, max: 200 }), priority: oneOf("mức ưu tiên", ["normal", "urgent"], { required: false }), stationId: text("Điểm khám", { max: 32, required: false }) });
-      return [201, data.enqueue(input, user)];
+      return [201, await data.enqueue(input, user)];
     }
     if ((match = /^\/api\/queue\/(\d+)\/(call|done|cancel)$/.exec(path))) {
       need(user, match[2] === "done" ? "exam" : "queue");
       const id = Number(match[1]);
-      return [200, match[2] === "call" ? data.callQueue(id, user) : match[2] === "done" ? data.finishQueue(id, user) : data.cancelQueue(id, user)];
+      return [200, match[2] === "call" ? await data.callQueue(id, user) : match[2] === "done" ? await data.finishQueue(id, user) : await data.cancelQueue(id, user)];
     }
     if (path === "/api/settings") {
       need(user, "settings.write");
       const input = check(body, { aiSummary: v => (v === undefined ? undefined : bool(v)), aiModel: v => (v === undefined ? undefined : bool(v)) });
       if (input.aiModel && !summarizer) throw new DomainError("ai-not-configured", 409);
-      return [200, { ...data.updateSettings(input, user), aiConfigured: Boolean(summarizer) }];
+      return [200, { ...(await data.updateSettings(input, user)), aiConfigured: Boolean(summarizer) }];
     }
     if (path === "/api/stations") {
       if (method !== "POST") return [405, { error: "method-not-allowed" }];
       need(user, "settings.write");
-      return [201, { stations: data.addStation(check(body, { name: text("Tên điểm khám", { min: 2, max: 80 }) }).name, user) }];
+      return [201, { stations: await data.addStation(check(body, { name: text("Tên điểm khám", { min: 2, max: 80 }) }).name, user) }];
     }
     if ((match = /^\/api\/stations\/([a-z0-9-]{1,32})$/.exec(path)) && method === "PUT") {
       need(user, "settings.write");
-      return [200, { stations: data.renameStation(match[1], check(body, { name: text("Tên điểm khám", { min: 2, max: 80 }) }).name, user) }];
+      return [200, { stations: await data.renameStation(match[1], check(body, { name: text("Tên điểm khám", { min: 2, max: 80 }) }).name, user) }];
     }
     if ((match = /^\/api\/patients\/([A-Za-z0-9-]{1,32})\/insurance$/.exec(path)) && method === "PUT") {
       need(user, "register");
-      return [200, data.setInsurance(match[1], check(body, { insuranceNo: patientRules.insuranceNo }).insuranceNo, user)];
+      return [200, await data.setInsurance(match[1], check(body, { insuranceNo: patientRules.insuranceNo }).insuranceNo, user)];
     }
     if ((match = /^\/api\/patients\/([A-Za-z0-9-]{1,32})\/referrals\/([A-Za-z0-9-]{1,40})\/status$/.exec(path)) && method === "PUT") {
       need(user, "refer");
-      return [200, data.setReferralStatus(match[1], match[2], check(body, { status: oneOf("trạng thái", ["issued", "received", "cancelled"]) }).status, user)];
+      return [200, await data.setReferralStatus(match[1], match[2], check(body, { status: oneOf("trạng thái", ["issued", "received", "cancelled"]) }).status, user)];
     }
 
     if ((match = /^\/api\/patients\/([A-Za-z0-9-]{1,32})\/(allergies|conditions|medications|encounters|vaccinations|referrals)$/.exec(path))) {
@@ -234,36 +234,36 @@ export function createApp({ config, data, verifier, summarizer }) {
           noKnownAllergies: bool,
           items: list("Dị ứng", { substance: text("Chất gây dị ứng", { min: 2, max: 80 }), severity: oneOf("mức độ", SEVERITY), reaction: text("Phản ứng", { min: 2, max: 160 }) }, { max: 20 }),
         });
-        return [200, data.setAllergies(id, input, user)];
+        return [200, await data.setAllergies(id, input, user)];
       }
       if (method !== "POST") return [405, { error: "method-not-allowed" }];
       if (part === "conditions") {
         need(user, "exam");
-        return [201, data.addCondition(id, check(body, { code: text("Mã bệnh", { max: 12, required: false }), name: text("Tên bệnh", { min: 2, max: 120 }), since: future("Ngày bắt đầu", true) }), user)];
+        return [201, await data.addCondition(id, check(body, { code: text("Mã bệnh", { max: 12, required: false }), name: text("Tên bệnh", { min: 2, max: 120 }), since: future("Ngày bắt đầu", true) }), user)];
       }
       if (part === "medications") {
         need(user, "exam");
         const input = needReason(check(body, { name: text("Tên thuốc", { min: 2, max: 80 }), dose: text("Liều dùng", { max: 80 }), since: future("Ngày bắt đầu"), ...override }));
-        return [201, data.addMedication(id, input, user)];
+        return [201, await data.addMedication(id, input, user)];
       }
       if (part === "encounters") {
         need(user, "exam");
-        return [201, data.addEncounter(id, needReason(check(body, encounterRules())), user)];
+        return [201, await data.addEncounter(id, needReason(check(body, encounterRules())), user)];
       }
       if (part === "vaccinations") {
         need(user, "vaccinate");
-        return [201, data.addVaccination(id, check(body, { code: text("Vắc xin", { max: 12 }), date: future("Ngày tiêm"), lot: text("Số lô", { max: 40, required: false }) }), user)];
+        return [201, await data.addVaccination(id, check(body, { code: text("Vắc xin", { max: 12 }), date: future("Ngày tiêm"), lot: text("Số lô", { max: 40, required: false }) }), user)];
       }
       need(user, "refer");
       const input = check(body, {
         toFacility: text("Nơi nhận", { min: 2, max: 100 }), urgency: oneOf("mức độ", URGENCY), reason: text("Lý do chuyển tuyến", { min: 5, max: 500 }),
         provisionalDiagnosis: diagnosis("Chẩn đoán sơ bộ"), treatmentGiven: text("Xử trí đã làm", { max: 500, required: false }),
       });
-      return [201, data.addReferral(id, input, user)];
+      return [201, await data.addReferral(id, input, user)];
     }
     if ((match = /^\/api\/patients\/([A-Za-z0-9-]{1,32})\/medications\/(\d+)\/stop$/.exec(path)) && method === "POST") {
       need(user, "exam");
-      return [200, data.stopMedication(match[1], Number(match[2]), user)];
+      return [200, await data.stopMedication(match[1], Number(match[2]), user)];
     }
     return undefined;
   }
@@ -291,10 +291,10 @@ export function createApp({ config, data, verifier, summarizer }) {
   async function publicRoute(req, url) {
     const path = url.pathname;
     const station = url.searchParams.get("station") || "main";
-    if (path === "/api/public/info" && req.method === "GET") return [200, { facility: data.facility, today: data.today, stations: data.stations() }];
+    if (path === "/api/public/info" && req.method === "GET") return [200, { facility: data.facility, today: data.today, stations: await data.stations() }];
     if (path === "/api/public/board" && req.method === "GET") {
-      if (!data.stations().some(item => item.id === station)) throw new DomainError("station-not-found", 404);
-      return [200, data.board(station)];
+      if (!(await data.stations()).some(item => item.id === station)) throw new DomainError("station-not-found", 404);
+      return [200, await data.board(station)];
     }
     if (path === "/api/public/ticket" && req.method === "POST") {
       if (tooMany(req)) throw new DomainError("too-many-requests", 429);
@@ -302,7 +302,7 @@ export function createApp({ config, data, verifier, summarizer }) {
         patientName: text("Họ tên", { min: 2, max: 80 }), birthYear: patientRules.birthYear,
         reason: text("Lý do đến khám", { min: 2, max: 200, required: false }), stationId: text("Điểm khám", { max: 32, required: false }),
       });
-      return [200, data.selfTicket({ ...input, reason: input.reason ?? "Tự lấy số tại trạm" })];
+      return [200, await data.selfTicket({ ...input, reason: input.reason ?? "Tự lấy số tại trạm" })];
     }
     return undefined;
   }

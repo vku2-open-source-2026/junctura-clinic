@@ -24,7 +24,7 @@
 
 Trạm y tế xã là nơi người dân gặp nhân viên y tế đầu tiên, nhưng phần mềm thường tách rời: sổ giấy ở quầy, một file riêng cho tiêm chủng, giấy chuyển tuyến viết tay. Khi người bệnh lên bệnh viện, hồ sơ phải hỏi lại từ đầu; khi chia sẻ thì dễ chia sẻ nhiều hơn mức cần thiết.
 
-**Junctura Clinic** là ứng dụng trạm y tế trong [Junctura Health](https://github.com/vku2-open-source-2026/junctura-health), Tầng 2 của [Junctura DX-OS](https://github.com/vku2-open-source-2026/junctura-dxos). Clinic giải quyết bài toán theo hai phần:
+**Junctura Clinic** là ứng dụng trạm y tế thuộc gói Y tế [Junctura Health](https://github.com/vku2-open-source-2026/junctura-health), Tầng 3 của [Junctura DX-OS](https://github.com/vku2-open-source-2026/junctura-dxos). Ba tầng của hệ thống: **Tầng 1** là lõi Junctura DX-OS (định danh, đồng thuận, dữ liệu qua `/v2/data`, nhật ký chuỗi băm); **Tầng 2** là junctura-workspace, ứng dụng dùng chung trung lập ngành chạy theo gói ngành; **Tầng 3** là gói Y tế junctura-health cùng các ứng dụng ngành (clinic, hospital, pharmacy, insurance, myhealth). Clinic giải quyết bài toán theo hai phần:
 
 - **Việc hằng ngày của trạm** — tiếp đón, hàng chờ, khám, kê đơn, tiêm chủng, chuyển tuyến, báo cáo, trong một giao diện dùng được trên điện thoại.
 - **Chia sẻ có kiểm soát** — trạm giữ hồ sơ của chính mình. Bệnh viện hoặc nhà thuốc cần dữ liệu thì **hỏi qua Junctura**; Clinic chỉ trả lời khi người bệnh đã đồng ý, đúng mục đích, và chỉ với phần cần thiết. Mọi lần hỏi đều để lại dấu vết.
@@ -109,22 +109,23 @@ flowchart TB
     API["API nhân viên<br/>OIDC · phân quyền"]
     PAPI["API công khai<br/>giới hạn tần suất"]
     CAP["Phần cung cấp năng lực<br/>HTTPS · /capabilities/…"]
-    DB[("SQLite<br/>data/clinic.db")]
   end
 
-  J["Junctura DX-OS · Tầng 1<br/>định danh · đồng thuận · vé gọi · nhật ký chuỗi băm"]
+  J["Junctura DX-OS · Tầng 1<br/>định danh · đồng thuận · dữ liệu /v2/data · nhật ký chuỗi băm"]
   H["Hospital · Pharmacy"]
 
-  SPA --> API --> DB
-  PUB --> PAPI --> DB
-  CAP --> DB
+  SPA --> API
+  PUB --> PAPI
   API -. đăng nhập .-> J
+  API <-->|"đọc/ghi /v2/data"| J
+  PAPI <-->|"đọc/ghi /v2/data"| J
+  CAP <-->|"đọc/ghi /v2/data"| J
   H -- xin vé --> J
   J -- gọi kèm vé dùng một lần --> CAP
   CAP -. đổi vé .-> J
 ```
 
-Clinic không gọi thẳng ứng dụng khác và không đọc cơ sở dữ liệu của ứng dụng khác; mọi trao đổi đi qua Junctura. Kho dữ liệu của Tầng 1 không hỗ trợ tìm kiếm, lọc nhiều tiêu chí và báo cáo, nên dữ liệu khám nằm trong SQLite cục bộ của trạm; Tầng 1 giữ định danh, đồng thuận và nhật ký chuỗi băm. Clinic chỉ đổi vé gọi bằng token dịch vụ backend của chính mình; ứng dụng không gọi Core thay mặt người dùng nên không cần token ủy quyền.
+Clinic không gọi thẳng ứng dụng khác và không đọc cơ sở dữ liệu của ứng dụng khác; mọi trao đổi đi qua Junctura. Mọi dữ liệu nghiệp vụ của trạm (bệnh nhân, dị ứng, bệnh mạn tính, thuốc, lượt khám, tiêm chủng, chuyển tuyến, hàng chờ, nhật ký, cài đặt) nằm trong các collection `clinic_*` của chính Clinic trên Junctura DX-OS, đọc/ghi qua `/v2/data` bằng `@junctura/server-client`. Schema được khai báo desired-state bằng `PUT /v2/data-schemas/<collection>` lúc khởi động; bản ghi mới gửi kèm `Idempotency-Key`, bản ghi sửa dùng `PATCH` với `If-Match`. Clinic không có SQLite, không ghi file dữ liệu và không dùng volume dữ liệu. Clinic chỉ đổi vé gọi bằng token dịch vụ backend của chính mình; ứng dụng không gọi Core thay mặt người dùng nên không cần token ủy quyền.
 
 ### Một lần Hospital xin dữ liệu diễn ra thế nào
 
@@ -204,6 +205,7 @@ cd junctura-clinic
 npm ci                # cài thư viện máy chủ từ lockfile
 npm run web:install   # cài thư viện giao diện từ lockfile
 npm run build         # build giao diện vào web/dist
+npm run seed          # nạp dữ liệu mẫu vào Junctura DX-OS (một lần)
 npm start             # chạy máy chủ
 ```
 
@@ -219,7 +221,7 @@ Mở <http://localhost:5181> và đăng nhập bằng `ysi.tramyte`. Mật khẩ
 docker compose up --build
 ```
 
-Mở <http://localhost:5181>. Compose dựng ảnh từ [`Dockerfile`](Dockerfile) (build nhiều giai đoạn, chạy bằng người dùng không phải root), gắn thư mục junctura-health ở chế độ chỉ đọc và lưu cơ sở dữ liệu trong volume `clinic-data`. Nếu junctura-health nằm ở nơi khác, đặt `JUNCTURA_HEALTH_DIR` trước khi chạy. Phần cung cấp năng lực (cần chứng chỉ TLS) chưa bật trong cấu hình này; dùng `npm start` nếu bạn cần để Hospital, Pharmacy gọi Clinic.
+Mở <http://localhost:5181>. Compose dựng ảnh từ [`Dockerfile`](Dockerfile) (build nhiều giai đoạn, chạy bằng người dùng không phải root) và gắn thư mục junctura-health ở chế độ chỉ đọc để lấy file thông tin demo; mọi bản ghi nằm trong Junctura DX-OS nên không có volume dữ liệu. Chạy `npm run seed` một lần trên máy chủ (cùng file thông tin demo) trước khi mở. Nếu junctura-health nằm ở nơi khác, đặt `JUNCTURA_HEALTH_DIR` trước khi chạy. Phần cung cấp năng lực (cần chứng chỉ TLS) chưa bật trong cấu hình này; dùng `npm start` nếu bạn cần để Hospital, Pharmacy gọi Clinic.
 
 **Phát triển giao diện.** Chạy `npm run dev:server` (API, cổng 5191) và `npm run dev` (giao diện, cổng 5181, tự chuyển `/api` sang 5191).
 
@@ -230,7 +232,9 @@ Mở <http://localhost:5181>. Compose dựng ảnh từ [`Dockerfile`](Dockerfil
 | `npm start` | Chạy máy chủ và giao diện đã build |
 | `npm run build` | Build giao diện vào `web/dist` |
 | `npm run dev:server` · `npm run dev` | Chạy API và giao diện ở chế độ phát triển |
+| `npm run seed` | Nạp dữ liệu mẫu vào Junctura DX-OS qua API Core |
 | `npm run check` | Kiểm tra cú pháp mã nguồn |
+| `npm run check:storage` | Chặn SQLite và mọi thao tác ghi file dữ liệu trong `server/` |
 | `npm run check:reuse` | Kiểm tra tuân thủ REUSE 3.3 (cần `pip install -r requirements-reuse.txt`) |
 | `npm test` · `npm run web:test` | Kiểm thử máy chủ · kiểm thử giao diện |
 
@@ -240,8 +244,8 @@ Máy chủ đọc kết nối từ `.junctura/demo/junctura-clinic.env` do `demo
 
 | Biến | Ý nghĩa | Mặc định |
 | --- | --- | --- |
-| `JUNCTURA_HEALTH_DIR` | Vị trí repo junctura-health | `../junctura-health` |
-| `CLINIC_DB` | File SQLite; xóa file để nạp lại dữ liệu mẫu | `data/clinic.db` |
+| `JUNCTURA_HEALTH_DIR` | Vị trí repo junctura-health (file thông tin demo và dữ liệu mẫu cho `npm run seed`) | `../junctura-health` |
+| `JUNCTURA_URL`, `JUNCTURA_APP_CLIENT_ID`, `JUNCTURA_APP_CLIENT_SECRET` | Địa chỉ Junctura DX-OS và thông tin ứng dụng backend để đọc/ghi `/v2/data` (và gọi năng lực) | đọc từ file thông tin demo |
 | `PORT`, `HOST` | Địa chỉ lắng nghe của giao diện và API | `5181`, `127.0.0.1` |
 | `JUNCTURA_ISSUER_INTERNAL` | Địa chỉ dùng để lấy khóa xác thực khi địa chỉ công khai của Junctura không truy cập được từ nơi chạy Clinic (ví dụ trong container). Token vẫn được kiểm tra theo địa chỉ công khai | bằng `JUNCTURA_ISSUER` |
 | `PROVIDER_TLS_CERT`, `PROVIDER_TLS_KEY` | Chứng chỉ và khóa (tạo bằng `npm run provider:pki -- clinic` trong junctura-dxos) để Junctura gọi Clinic qua HTTPS; thiếu thì không cung cấp năng lực | không có |
@@ -287,9 +291,9 @@ Giao diện nhân viên cần đăng nhập; hai trang công khai không cần.
 | Thành phần | Công nghệ |
 | --- | --- |
 | Máy chủ | Node.js 24, không framework; [`@junctura/server-client`](https://www.npmjs.com/package/@junctura/server-client), [`@junctura/health-contracts`](https://www.npmjs.com/package/@junctura/health-contracts) |
-| Lưu trữ | SQLite qua `node:sqlite` (có sẵn trong Node, không thêm thư viện) |
+| Lưu trữ | Junctura DX-OS qua `@junctura/server-client` (`/v2/data`); mỗi bảng là một collection `clinic_*`, schema khai báo lúc khởi động |
 | Giao diện | React 19, Vite, TypeScript, [`@junctura/health-ui`](https://www.npmjs.com/package/@junctura/health-ui), `qrcode` (MIT) |
-| Dữ liệu mẫu | 50 người bệnh giả lập ở Đà Nẵng từ junctura-health, nạp một lần đầu, ngày tháng dời để ngày demo là hôm nay |
+| Dữ liệu mẫu | 50 người bệnh giả lập ở Đà Nẵng từ junctura-health, nạp một lần bằng `npm run seed` qua API Core; ngày tháng dời để ngày demo là hôm nay; máy chủ không đọc seed |
 | Đóng gói, CI | npm, Docker, GitHub Actions |
 
 Thư viện bên thứ ba được khai trong `package.json` và `package-lock.json`, cài từ registry; không chép mã nguồn của chúng vào repo. Phiên bản và giấy phép: [THIRD-PARTY.md](THIRD-PARTY.md).
@@ -312,11 +316,11 @@ Thư viện bên thứ ba được khai trong `package.json` và `package-lock.j
 ## Cấu trúc thư mục
 
 ```text
-server/         API, SQLite, phân quyền, năng lực, báo cáo, tóm tắt, danh mục
+server/         API, kho Core, phân quyền, năng lực, báo cáo, tóm tắt, danh mục
 server/catalog/ danh mục ICD-10 và thuốc (JSON)
 web/            giao diện React (web/src)
-tests/          kiểm thử máy chủ
-scripts/        kiểm tra cú pháp và REUSE
+tests/          kiểm thử máy chủ (client Core giả)
+scripts/        kiểm tra cú pháp/REUSE/lưu trữ và nạp dữ liệu mẫu qua API Core
 docs/assets/    logo
 Dockerfile      ảnh container (build nhiều giai đoạn)
 compose.yaml    chạy Clinic bằng Docker
@@ -325,13 +329,14 @@ compose.yaml    chạy Clinic bằng Docker
 ## Kiểm thử
 
 ```sh
-npm run check         # cú pháp
-npm run check:reuse   # REUSE 3.3
-npm test              # máy chủ: API, phân quyền, năng lực, hàng chờ, báo cáo, AI
-npm run web:test      # giao diện: hồ sơ, tiếp đón, báo cáo, lấy số, bảng số
+npm run check          # cú pháp
+npm run check:storage  # không có SQLite/ghi file dữ liệu trong server/
+npm run check:reuse    # REUSE 3.3
+npm test               # máy chủ: API, phân quyền, năng lực, hàng chờ, báo cáo, AI
+npm run web:test       # giao diện: hồ sơ, tiếp đón, báo cáo, lấy số, bảng số
 ```
 
-GitHub Actions chạy cả bốn lệnh ở mỗi Pull Request.
+GitHub Actions chạy các lệnh này ở mỗi Pull Request.
 
 ## Lộ trình
 
