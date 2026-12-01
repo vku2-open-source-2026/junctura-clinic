@@ -310,9 +310,10 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
 
   // ---------- audit ----------
   async function log(by, action, patientId, detail) {
-    const state = await readState(client);
+    // Only the audit collection decides the next sequence number.
+    const audit = await listRecords(client, COLLECTIONS.audit);
     await createRecord(client, COLLECTIONS.audit, compact({
-      seq: maxSeq(state.audit) + 1, at: stamp(), username: by.username, display_name: by.displayName ?? by.username,
+      seq: maxSeq(audit) + 1, at: stamp(), username: by.username, display_name: by.displayName ?? by.username,
       action, patient_id: patientId ?? undefined, detail: detail ?? undefined,
     }));
   }
@@ -622,6 +623,12 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
     },
     /** The patient a Junctura subject identifies, or null (people created at this station have no subject). */
     patientIdBySubject: async subject => (await readState(client)).patients.find(patient => patient.subject === subject)?.patient_id ?? null,
+    /** The patient record a Junctura subject identifies, from one read of the Core state. */
+    async patientBySubject(subject) {
+      const state = await readState(client);
+      const patientId = state.patients.find(patient => patient.subject === subject)?.patient_id ?? null;
+      return { patientId, patient: patientId ? getFrom(state, patientId) : null };
+    },
     allergyConflicts: async (patientId, names) => allergyConflictsFrom(await readState(client), patientId, names),
     log,
     createPatient, setInsurance, setReferralStatus, addStation, renameStation, selfTicket, setAllergies, addCondition, addMedication, stopMedication, addEncounter, addVaccination, addReferral,
