@@ -123,8 +123,8 @@ export function createCapabilityHandler({ data, junctura, now = () => new Date()
       await record(slug, context, null, `refused:${policy.reason}`);
       throw new Refusal(403, policy.reason);
     }
-    const patientId = await data.patientIdBySubject(context.dataSubject);
-    const patient = patientId && await data.get(patientId);
+    // One read of the Core state: capability calls must answer inside the manifest timeout.
+    const { patientId, patient } = await data.patientBySubject(context.dataSubject);
     const stamp = now();
     const output = patient && PROJECTIONS[slug](patient, { input, facility: data.facility, now: stamp.toISOString() });
     if (!output) {
