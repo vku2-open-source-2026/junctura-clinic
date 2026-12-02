@@ -123,7 +123,7 @@ function StaffApp() {
   if (state.kind === "signed-out") {
     const signIn = () => settings && startLogin(settings);
     if (state.message) {
-      return <SignInPage product="Clinic" subtitle="Đăng nhập bằng tài khoản Junctura của trạm y tế." onSignIn={signIn} onBack={() => navigate("/")} message={state.message}
+      return <SignInPage signInLabel="Đăng nhập" product="Clinic" subtitle="Đăng nhập bằng tài khoản Junctura của trạm y tế." onSignIn={signIn} onBack={() => navigate("/")} message={state.message}
         note={config ? `${config.facility}. Mật khẩu chỉ nhập trên trang của Junctura.` : undefined} />;
     }
     return <Landing facility={config?.facility} onSignIn={signIn} />;
