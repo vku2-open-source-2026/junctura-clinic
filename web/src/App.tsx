@@ -39,13 +39,13 @@ const navFor = (can: (permission: Permission) => boolean): NavGroup[] => [
     { id: "/reception", label: "Hàng chờ khám", icon: <ClipboardList aria-hidden className="size-4" /> },
   ] },
   { label: "Người bệnh", items: [
-    { id: "/patients", label: "Bệnh nhân", icon: <Users aria-hidden className="size-4" /> },
+    { id: "/patients", label: "Người bệnh", icon: <Users aria-hidden className="size-4" /> },
     { id: "/vaccinations", label: "Tiêm chủng", icon: <Syringe aria-hidden className="size-4" /> },
     { id: "/referrals", label: "Chuyển tuyến", icon: <FileOutput aria-hidden className="size-4" /> },
   ] },
   { label: "Quản lý", items: [
     ...(can("audit.read") ? [{ id: "/audit", label: "Nhật ký thao tác", icon: <ScrollText aria-hidden className="size-4" /> }] : []),
-    ...(can("audit.read") ? [{ id: "/junctura", label: "Nhật ký Junctura", icon: <Share2 aria-hidden className="size-4" /> }] : []),
+    ...(can("audit.read") ? [{ id: "/junctura", label: "Lần chia sẻ dữ liệu", icon: <Share2 aria-hidden className="size-4" /> }] : []),
     ...(can("report") ? [{ id: "/reports", label: "Báo cáo", icon: <BarChart3 aria-hidden className="size-4" /> }] : []),
     ...(can("settings.write") ? [{ id: "/stations", label: "Điểm khám", icon: <Building2 aria-hidden className="size-4" /> }] : []),
     { id: "/settings", label: "Cài đặt", icon: <Cog aria-hidden className="size-4" /> },
