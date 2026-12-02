@@ -17,14 +17,14 @@ export function JunctureCalls() {
   if (!can("audit.read")) return <PermissionState title="Chỉ quản lý trạm xem được nhật ký Junctura">Nhật ký này ghi những lần ứng dụng khác xin dữ liệu của trạm. Nhờ người quản lý trạm xem giúp.</PermissionState>;
   return (
     <div className="space-y-5">
-      <PageHeader title="Nhật ký Junctura" description="Những lần bệnh viện hoặc nhà thuốc xin dữ liệu của trạm qua Junctura: dùng cho mục đích gì, về hồ sơ nào, trạm đã trả lời hay từ chối. Nhật ký không chứa nội dung hồ sơ." />
+      <PageHeader title="Lần chia sẻ dữ liệu" description="Những lần bệnh viện hoặc nhà thuốc xin dữ liệu của trạm qua Junctura: dùng cho mục đích gì, về hồ sơ nào, trạm đã trả lời hay từ chối. Nhật ký không chứa nội dung hồ sơ." />
       <Remote state={state} reload={reload}>
         {all => (
           <>
             <div className="w-full sm:w-64"><SelectField label="Mục đích" value={purpose} onChange={event => setPurpose(event.target.value)} placeholder="Tất cả"
               options={[...new Set(all.map(call => call.purpose).filter((value): value is string => Boolean(value)))].sort().map(value => ({ value, label: purposeLabel(value) }))} /></div>
             <p role="status" className="text-sm text-muted">{rows.length} / {all.length} lượt gần nhất</p>
-            <DataTable<JunctureCall> caption="Nhật ký Junctura" rows={rows} rowKey={row => String(row.id)} empty="Chưa có ứng dụng nào xin dữ liệu của trạm."
+            <DataTable<JunctureCall> caption="Lần chia sẻ dữ liệu" rows={rows} rowKey={row => String(row.id)} empty="Chưa có ứng dụng nào xin dữ liệu của trạm."
               columns={[
                 { key: "at", header: "Lúc", sortValue: row => row.at, render: row => formatDateTime(row.at) },
                 { key: "capability", header: "Dữ liệu được xin", sortValue: row => row.capability ?? "", render: row => (row.capability ? capabilityLabel(row.capability) : "—") },

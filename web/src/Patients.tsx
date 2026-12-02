@@ -24,7 +24,7 @@ export function Patients({ search }: { search: string }) {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Bệnh nhân" description="Tìm và mở hồ sơ. Bấm tên để vào hồ sơ; phím / để tìm nhanh từ bất kỳ màn hình nào."
+      <PageHeader title="Người bệnh" description="Tìm và mở hồ sơ. Bấm tên để vào hồ sơ; phím / để tìm nhanh từ bất kỳ màn hình nào."
         actions={can("register") ? <Button onClick={() => setCreating(true)}>Thêm người bệnh</Button> : undefined} />
       <NewPatientDialog open={creating} onClose={() => setCreating(false)} onCreated={record => navigate(`/patients/${encodeURIComponent(record.patientId)}`)} />
       <Remote state={state} reload={reload}>
