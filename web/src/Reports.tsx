@@ -8,6 +8,9 @@ import { formatDate } from "./format";
 import { Remote, useRemote, useSession } from "./session";
 import type { ReportKind } from "./types";
 
+const DAY = 86_400_000;
+const dayMs = (value: string) => Date.parse(`${value}T00:00:00.000Z`);
+const validDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(dayMs(value)) && new Date(dayMs(value)).toISOString().startsWith(value);
 const dayText = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 const daysBack = (n: number) => { const date = new Date(); date.setDate(date.getDate() - n); return dayText(date); };
 
@@ -16,7 +19,7 @@ export function Reports() {
   const { settings, can, expire } = useSession();
   const { notify } = useToast();
   const [range, setRange] = useState({ from: daysBack(29), to: dayText(new Date()) });
-  const valid = /^\d{4}-\d{2}-\d{2}$/.test(range.from) && /^\d{4}-\d{2}-\d{2}$/.test(range.to) && range.from <= range.to;
+  const valid = validDay(range.from) && validDay(range.to) && range.from <= range.to && (dayMs(range.to) - dayMs(range.from)) / DAY <= 366;
   const { state, reload } = useRemote(signal => (can("report") && valid ? getReport(settings, range.from, range.to, signal) : new Promise<never>(() => undefined)), [settings, range.from, range.to, valid]);
   if (!can("report")) return <PermissionState title="Chỉ quản lý trạm xem được báo cáo">Báo cáo tổng hợp số ca của trạm. Nhờ người quản lý trạm xem giúp.</PermissionState>;
 

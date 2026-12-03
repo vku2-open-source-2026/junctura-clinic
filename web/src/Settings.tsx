@@ -10,7 +10,7 @@ const PERMISSION_LABEL: Record<Permission, string> = {
   read: "Xem hồ sơ", register: "Thêm người bệnh", queue: "Xếp hàng chờ", exam: "Ghi lượt khám, dị ứng, thuốc", vaccinate: "Ghi mũi tiêm",
   refer: "Lập phiếu chuyển tuyến", "audit.read": "Xem nhật ký thao tác", report: "Xem báo cáo", "settings.write": "Đổi cài đặt trạm",
 };
-const ROLE_LABEL: Record<string, string> = { "clinic-staff": "Nhân viên y tế", "clinic-manager": "Quản lý trạm", "clinic-reception": "Tiếp đón" };
+export const ROLE_LABEL: Record<string, string> = { "clinic-staff": "Nhân viên y tế", "clinic-manager": "Quản lý trạm", "clinic-reception": "Tiếp đón" };
 
 export function Settings() {
   const { settings, facility, me, can, station, setStation, expire } = useSession();
@@ -58,7 +58,7 @@ export function Settings() {
             <label className="flex items-start gap-3 text-ink">
               <input type="checkbox" className="mt-1 size-5" checked={station.aiModel} disabled={!editable || saving || !station.aiConfigured || !station.aiSummary} onChange={event => void toggle({ aiModel: event.target.checked }, event.target.checked ? "Đã bật mô hình AI cho tóm tắt" : "Đã tắt mô hình AI, dùng tóm tắt theo mẫu")} />
               <span><span className="font-medium">Dùng mô hình AI để tóm tắt</span><br />
-                <span className="text-muted">{station.aiConfigured ? "Chỉ gửi tuổi, giới và nội dung y khoa đã bỏ tên, số điện thoại, địa chỉ, mã hồ sơ. Kết quả luôn có nhãn cần kiểm tra lại với hồ sơ gốc." : "Chưa cấu hình mô hình (biến AI_SUMMARY_URL của máy chủ), nên đang dùng tóm tắt theo mẫu."}</span></span>
+                <span className="text-muted">{station.aiConfigured ? "Chỉ gửi tuổi, giới và nội dung y khoa đã bỏ tên, số điện thoại, địa chỉ, mã hồ sơ. Kết quả luôn có nhãn cần kiểm tra lại với hồ sơ gốc." : "Máy chủ của trạm chưa được cấu hình mô hình AI, nên đang dùng tóm tắt theo mẫu."}</span></span>
             </label>
           </div>
         </Card>

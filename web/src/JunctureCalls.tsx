@@ -14,7 +14,7 @@ export function JunctureCalls() {
   const [purpose, setPurpose] = useState("");
   const { state, reload } = useRemote(signal => (can("audit.read") ? getJunctureCalls(settings, signal) : Promise.resolve([])), [settings, can]);
   const rows = useMemo(() => (state.status === "ready" ? state.data.filter(call => !purpose || call.purpose === purpose) : []), [state, purpose]);
-  if (!can("audit.read")) return <PermissionState title="Chỉ quản lý trạm xem được nhật ký Junctura">Nhật ký này ghi những lần ứng dụng khác xin dữ liệu của trạm. Nhờ người quản lý trạm xem giúp.</PermissionState>;
+  if (!can("audit.read")) return <PermissionState title="Chỉ quản lý trạm xem được lần chia sẻ dữ liệu">Nhật ký này ghi những lần ứng dụng khác xin dữ liệu của trạm. Nhờ người quản lý trạm xem giúp.</PermissionState>;
   return (
     <div className="space-y-5">
       <PageHeader title="Lần chia sẻ dữ liệu" description="Những lần bệnh viện hoặc nhà thuốc xin dữ liệu của trạm qua Junctura: dùng cho mục đích gì, về hồ sơ nào, trạm đã trả lời hay từ chối. Nhật ký không chứa nội dung hồ sơ." />

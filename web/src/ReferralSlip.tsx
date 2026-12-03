@@ -39,7 +39,7 @@ export function ReferralSlip({ patientId, referralId }: { patientId: string; ref
           <div><dt className="text-muted">Chuyển đến</dt><dd className="font-medium">{referral.toFacility}</dd></div>
           <div><dt className="text-muted">Mức khẩn</dt><dd>{urgencyLabel(referral.urgency)}</dd></div>
           <div className="sm:col-span-2"><dt className="text-muted">Lý do chuyển</dt><dd>{referral.reason}</dd></div>
-          {referral.provisionalDiagnosis && <div className="sm:col-span-2"><dt className="text-muted">Chẩn đoán sơ bộ</dt><dd>{referral.provisionalDiagnosis.name} ({referral.provisionalDiagnosis.code})</dd></div>}
+          {referral.provisionalDiagnosis && <div className="sm:col-span-2"><dt className="text-muted">Chẩn đoán sơ bộ</dt><dd>{referral.provisionalDiagnosis.name}{referral.provisionalDiagnosis.code ? ` (${referral.provisionalDiagnosis.code})` : ""}</dd></div>}
           {referral.treatmentGiven && <div className="sm:col-span-2"><dt className="text-muted">Đã xử trí tại trạm</dt><dd>{referral.treatmentGiven}</dd></div>}
           <div className="sm:col-span-2">
             <dt className="text-muted">Dị ứng</dt>
