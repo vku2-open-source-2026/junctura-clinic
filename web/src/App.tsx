@@ -20,7 +20,7 @@ import { SelfServiceSetup } from "./SelfServiceSetup";
 import { Stations } from "./Stations";
 import { Reception } from "./Reception";
 import { ReferralSlip } from "./ReferralSlip";
-import { Settings } from "./Settings";
+import { ROLE_LABEL, Settings } from "./Settings";
 import { navigate, useLocation } from "./router";
 import { NotFound, SessionProvider } from "./session";
 import { Today } from "./Today";
@@ -123,7 +123,7 @@ function StaffApp() {
   if (state.kind === "signed-out") {
     const signIn = () => settings && startLogin(settings);
     if (state.message) {
-      return <SignInPage signInLabel="Đăng nhập" product="Clinic" subtitle="Đăng nhập bằng tài khoản Junctura của trạm y tế." onSignIn={signIn} onBack={() => navigate("/")} message={state.message}
+      return <SignInPage signInLabel="Đăng nhập" product="Clinic" subtitle="Đăng nhập bằng tài khoản Junctura của trạm y tế." onSignIn={signIn} onBack={() => { setState({ kind: "signed-out" }); navigate("/"); }} message={state.message}
         note={config ? `${config.facility}. Mật khẩu chỉ nhập trên trang của Junctura.` : undefined} />;
     }
     return <Landing facility={config?.facility} onSignIn={signIn} />;
@@ -133,12 +133,16 @@ function StaffApp() {
   const can = (permission: Permission) => me.permissions.includes(permission);
   const nav = navFor(can);
   const stationId = state.stations.some(item => item.id === chosenStation) ? chosenStation : (state.stations[0]?.id ?? "main");
+  const decodeParam = (value: string) => { try { return decodeURIComponent(value); } catch { return null; } };
   const slip = /^\/phieu-chuyen-tuyen\/([^/]+)\/([^/]+)\/?$/.exec(path);
+  const slipPatient = slip ? decodeParam(slip[1]) : null;
+  const slipReferral = slip ? decodeParam(slip[2]) : null;
   const tabsPath = /^\/patients\/([^/]+)(?:\/([^/]+))?\/?$/.exec(path);
+  const patientId = tabsPath ? decodeParam(tabsPath[1]) : null;
   let page;
   if (path === "/") page = <Today />;
   else if (path === "/patients") page = <Patients search={search} />;
-  else if (tabsPath) page = <PatientRecordPage patientId={decodeURIComponent(tabsPath[1])} tab={tabFromPath(tabsPath[2])} search={search} />;
+  else if (tabsPath && patientId !== null) page = <PatientRecordPage patientId={patientId} tab={tabFromPath(tabsPath[2])} search={search} />;
   else if (path === "/vaccinations") page = <Vaccinations />;
   else if (path === "/referrals") page = <Referrals />;
   else if (path === "/reception") page = <Reception />;
@@ -152,11 +156,11 @@ function StaffApp() {
 
   return (
     <SessionProvider value={{ settings: settings!, facility: config!.facility, expire, setCrumbs, me, can, station: state.station, setStation, stations: state.stations, stationId, setStations, setStationId }}>
-      {slip ? <ReferralSlip patientId={decodeURIComponent(slip[1])} referralId={decodeURIComponent(slip[2])} /> : (
+      {slipPatient !== null && slipReferral !== null ? <ReferralSlip patientId={slipPatient} referralId={slipReferral} /> : (
       <AppShell product="Clinic" nav={nav} current={currentNav(nav, path)} onNavigate={navigate} breadcrumbs={crumbs}
         status={<Badge tone="neutral">Bản demo · dữ liệu giả lập</Badge>}
         unit={{ name: "Junctura Clinic", stations: state.stations, currentStationId: stationId, onStationChange: setStationId }}
-        user={{ name: me.displayName, role: me.role }} onSignOut={signOut}
+        user={{ name: me.displayName, role: ROLE_LABEL[me.role] ?? me.role }} onSignOut={signOut}
         search={{ placeholder: "Tìm theo họ tên hoặc mã hồ sơ", onSearch: async query => {
           if (query.trim().length < 2) return [];
           const rows = await listPatients(settings!, query);

@@ -87,25 +87,25 @@ function AddToQueue({ picked, onPicked, onAdded }: { picked: PatientSummary | nu
 export function Reception() {
   const { settings, can, expire, stationId, stations } = useSession();
   const { notify } = useToast();
-  const { state, reload } = useRemote(signal => getQueue(settings, stationId, signal), [settings, stationId]);
+  const { state, reload, refresh } = useRemote(signal => getQueue(settings, stationId, signal), [settings, stationId]);
   const [picked, setPicked] = useState<PatientSummary | null>(null);
   const [creating, setCreating] = useState(false);
 
   // The line is shared by everyone at the station, so it refreshes on its own.
   useEffect(() => {
-    const timer = setInterval(reload, 30_000);
+    const timer = setInterval(refresh, 30_000);
     return () => clearInterval(timer);
-  }, [reload]);
+  }, [refresh]);
 
   const act = async (entry: QueueEntry, action: "call" | "cancel") => {
     try {
       await moveQueue(settings, entry.id, action);
       if (action === "call") navigate(`/patients/${encodeURIComponent(entry.patientId)}?queue=${entry.id}`);
-      else { notify(`Đã hủy số ${entry.ticket}`, "ok"); reload(); }
+      else { notify(`Đã hủy số ${entry.ticket}`, "ok"); refresh(); }
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 401) return expire();
       notify(failure instanceof ApiError && failure.status === 409 ? "Số này đã được xử lý ở máy khác. Đã tải lại hàng chờ." : "Chưa thực hiện được. Hãy thử lại.", "danger");
-      reload();
+      refresh();
     }
   };
   const open = (entry: QueueEntry) => navigate(`/patients/${encodeURIComponent(entry.patientId)}?queue=${entry.id}`);
@@ -130,7 +130,7 @@ export function Reception() {
                 { label: "Đã khám hôm nay", value: done.length, hint: "Đã lưu lượt khám", tone: "ok" },
               ]} />
               <WorkspaceLayout asideLabel="Thêm vào hàng chờ"
-                aside={<Section title="Thêm vào hàng chờ" description="Tìm người đã có hồ sơ, hoặc tạo hồ sơ mới."><AddToQueue picked={picked} onPicked={setPicked} onAdded={reload} /></Section>}>
+                aside={<Section title="Thêm vào hàng chờ" description="Tìm người đã có hồ sơ, hoặc tạo hồ sơ mới."><AddToQueue picked={picked} onPicked={setPicked} onAdded={refresh} /></Section>}>
                 <Section title="Đang khám" count={called.length}>
                   <QueueList label="Đang khám" items={called.map(entry => toQueueItem(entry))} onOpen={item => open(called.find(entry => String(entry.id) === item.id)!)} openLabel="Mở hồ sơ" empty={<p className="text-sm text-muted">Chưa ai trong phòng khám.</p>} />
                 </Section>
@@ -148,7 +148,7 @@ export function Reception() {
           );
         }}
       </Remote>
-      <NewPatientDialog withQueue open={creating} onClose={() => setCreating(false)} onCreated={() => reload()} />
+      <NewPatientDialog withQueue open={creating} onClose={() => setCreating(false)} onCreated={() => refresh()} />
     </div>
   );
 }

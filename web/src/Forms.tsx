@@ -247,7 +247,7 @@ export function VaccinateDialog({ record, code, open, onClose, onSaved }: { reco
   return (
     <FormDialog open={open} title={`Ghi mũi tiêm · ${record.patientName}`} onClose={close} submit={submit} submitLabel="Ghi mũi tiêm"
       onSubmit={() => submit.run(() => addVaccination(settings, record.patientId, only({ code: chosen, date, lot })), saved => { notify("Đã ghi mũi tiêm", "ok"); close(); onSaved(saved); })}>
-      {record.allergyState !== "recorded" && <AlertBanner level="notice" title="Chưa có thông tin dị ứng rõ ràng">Hỏi lại người bệnh về dị ứng trước khi tiêm.</AlertBanner>}
+      {record.allergyState === "not-recorded" && <AlertBanner level="notice" title="Chưa có thông tin dị ứng rõ ràng">Hỏi lại người bệnh về dị ứng trước khi tiêm.</AlertBanner>}
       <SelectField label="Vắc xin" required value={chosen} onChange={event => setChosen(event.target.value)} placeholder="Chọn vắc xin" error={e.code}
         options={VACCINES.map(item => ({ value: item.code, label: item.name }))} />
       {vaccine && (dose === null

@@ -131,7 +131,7 @@ describe("reception, audit and settings", () => {
   });
   it("refuses the Junctura log without audit.read", async () => {
     wrap(<JunctureCalls />, ["read"]);
-    expect(await screen.findByText(/Chỉ quản lý trạm xem được nhật ký Junctura/)).toBeTruthy();
+    expect(await screen.findByText(/Chỉ quản lý trạm xem được lần chia sẻ dữ liệu/)).toBeTruthy();
     expect(mocked.getJunctureCalls).not.toHaveBeenCalled();
   });
   it("locks the AI summary switch for roles without settings.write", () => {

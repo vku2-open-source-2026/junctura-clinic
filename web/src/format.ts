@@ -28,9 +28,12 @@ export function formatLongDate(value: string): string {
 }
 
 const ACTIONS: Record<string, string> = {
-  "patient.view": "Xem hồ sơ", "patient.create": "Thêm người bệnh", "allergy.update": "Cập nhật dị ứng", "condition.add": "Thêm bệnh mạn tính",
+  "patient.view": "Xem hồ sơ", "patient.create": "Thêm người bệnh", "patient.insurance": "Cập nhật thẻ BHYT",
+  "allergy.update": "Cập nhật dị ứng", "condition.add": "Thêm bệnh mạn tính",
   "medication.add": "Thêm thuốc đang dùng", "medication.stop": "Ngừng thuốc", "encounter.create": "Ghi lượt khám", "vaccination.record": "Ghi mũi tiêm",
-  "referral.create": "Lập phiếu chuyển tuyến", "queue.add": "Thêm vào hàng chờ", "queue.call": "Gọi khám", "queue.done": "Khám xong", "queue.cancel": "Hủy lượt chờ",
+  "referral.create": "Lập phiếu chuyển tuyến", "referral.status": "Đổi trạng thái chuyển tuyến",
+  "queue.add": "Thêm vào hàng chờ", "queue.call": "Gọi khám", "queue.done": "Khám xong", "queue.cancel": "Hủy lượt chờ",
+  "station.add": "Thêm điểm khám", "station.rename": "Đổi tên điểm khám", "report.export": "Xuất báo cáo CSV",
   "settings.update": "Đổi cài đặt", "summary.view": "Xem tóm tắt tự động",
 };
 export const actionLabel = (action: string) => ACTIONS[action] ?? action;

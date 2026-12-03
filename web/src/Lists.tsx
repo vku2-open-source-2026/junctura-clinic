@@ -43,7 +43,7 @@ export function Vaccinations() {
                   { key: "nextDose", header: "Mũi", render: row => `Mũi ${row.nextDose}` },
                   { key: "due", header: "Hạn tiêm", sortValue: row => row.due, render: row => formatDate(row.due) },
                   { key: "state", header: "Trạng thái", sortValue: row => row.daysLate, render: row => <Badge tone={row.state === "overdue" ? "danger" : "warn"}>{dueLabel(row)}</Badge> },
-                  ...(can("vaccinate") ? [{ key: "act", header: "Thao tác", render: (row: DueItem) => <Button variant="secondary" onClick={() => void pick(row)}>Ghi mũi tiêm</Button> }] : []),
+                  ...(can("vaccinate") ? [{ key: "act", header: "Thao tác", render: (row: DueItem) => <Button variant="secondary" onClick={event => { event.stopPropagation(); void pick(row); }}>Ghi mũi tiêm</Button> }] : []),
                 ]} />
             </>
           );
@@ -70,7 +70,7 @@ export function Referrals() {
               { key: "issuedAt", header: "Ngày lập", sortValue: row => row.issuedAt, render: row => formatDate(row.issuedAt) },
               { key: "reason", header: "Lý do" },
               { key: "progress", header: "Tiến triển", render: row => <ReferralProgress referral={row} /> },
-              { key: "slip", header: "Phiếu", render: row => <Link to={`/phieu-chuyen-tuyen/${encodeURIComponent(row.patientId)}/${encodeURIComponent(row.referralId)}`} className="font-medium text-brand underline-offset-2 hover:underline">Xem và in</Link> },
+              { key: "slip", header: "Phiếu", render: row => <Link to={`/phieu-chuyen-tuyen/${encodeURIComponent(row.patientId)}/${encodeURIComponent(row.referralId)}`} onClick={event => event.stopPropagation()} className="font-medium text-brand underline-offset-2 hover:underline">Xem và in</Link> },
             ]} />
         )}
       </Remote>

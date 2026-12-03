@@ -13,7 +13,7 @@ export interface PatientSummary {
   allergyState: Extract<AllergyState, "recorded" | "none-known" | "not-recorded">; allergyCount: number; severeAllergy: boolean; lastVisit: string | null;
 }
 
-export interface Diagnosis { code: string; name: string }
+export interface Diagnosis { code?: string; name: string }
 export interface VaccineDue { vaccine: string; code: string; nextDose: number; due: string; state: "overdue" | "soon"; daysLate: number }
 export interface Referral {
   referralId: string; issuedAt: string; toFacility: string; urgency: "routine" | "urgent" | "emergency"; reason: string;

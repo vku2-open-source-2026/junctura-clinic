@@ -26,7 +26,7 @@ export function Board() {
       <section aria-live="polite" aria-label="Đang gọi vào khám" className="mb-10">
         <h2 className="mb-3 text-xl text-ink-2">Mời vào khám</h2>
         {board && board.calling.length > 0
-          ? <ul className="flex flex-wrap gap-4">{board.calling.map(ticket => <li key={ticket} className="rounded-lg bg-brand px-8 py-4 text-6xl font-semibold text-white">{ticket}</li>)}</ul>
+          ? <ul className="flex flex-wrap gap-4">{board.calling.map(ticket => <li key={ticket} className="rounded-lg bg-brand px-8 py-4 text-6xl font-semibold text-on-brand">{ticket}</li>)}</ul>
           : <p className="text-2xl text-muted">Chưa gọi số nào.</p>}
       </section>
       <section aria-label="Số đang chờ">
