@@ -195,7 +195,7 @@ Số lần và thời điểm bệnh viện xem phiếu lấy từ nhật ký c�
 
 ## Bắt đầu nhanh
 
-**Phiên bản:** Junctura Clinic **0.2.1**, cần Junctura DX-OS **0.3.0** trở lên.
+**Phiên bản:** Junctura Clinic **0.3.0**, cần Junctura DX-OS **0.3.0** trở lên.
 
 **Yêu cầu:** Git, Node.js 24 (xem `.node-version`). Chạy đủ cả hệ thống cần thêm Docker, [junctura-dxos](https://github.com/vku2-open-source-2026/junctura-dxos) phiên bản **0.3.0** trở lên đang chạy (`npm run local:up`) và [junctura-health](https://github.com/vku2-open-source-2026/junctura-health) đã chạy `npm run demo:setup`. Hai repo này nằm cạnh thư mục Clinic; nếu ở nơi khác, đặt `JUNCTURA_HEALTH_DIR`.
 
@@ -209,7 +209,7 @@ npm run seed          # nạp dữ liệu mẫu vào Junctura DX-OS (một lần
 npm start             # chạy máy chủ
 ```
 
-Hoặc dùng bản phát hành: tải `junctura-clinic-0.2.1.tar.gz` và `junctura-clinic-0.2.1.tar.gz.sha256` từ [Releases](https://github.com/vku2-open-source-2026/junctura-clinic/releases), kiểm tra bằng `sha256sum -c junctura-clinic-0.2.1.tar.gz.sha256`, giải nén (`tar -xzf junctura-clinic-0.2.1.tar.gz`), vào thư mục `junctura-clinic-0.2.1` rồi chạy các lệnh trên từ `npm ci`.
+Hoặc dùng bản phát hành: tải `junctura-clinic-0.3.0.tar.gz` và `junctura-clinic-0.3.0.tar.gz.sha256` từ [Releases](https://github.com/vku2-open-source-2026/junctura-clinic/releases), kiểm tra bằng `sha256sum -c junctura-clinic-0.3.0.tar.gz.sha256`, giải nén (`tar -xzf junctura-clinic-0.3.0.tar.gz`), vào thư mục `junctura-clinic-0.3.0` rồi chạy các lệnh trên từ `npm ci`.
 
 Mở <http://localhost:5181> và đăng nhập bằng `ysi.tramyte`. Mật khẩu demo nằm trong `.junctura/demo/accounts.env` của junctura-health.
 
@@ -349,7 +349,7 @@ GitHub Actions chạy các lệnh này ở mỗi Pull Request.
 - [x] Khung tóm tắt AI tùy chọn (tắt mặc định).
 - [x] Đóng gói Docker cho Clinic (`compose.yaml`).
 - [ ] Chạy cả bộ năm ứng dụng bằng một lệnh `docker compose`.
-- [ ] Bản phát hành `v0.2.1` kèm gói `.tar.gz`.
+- [ ] Bản phát hành `v0.3.0` kèm gói `.tar.gz`.
 
 Lịch nhắc tiêm theo bộ lịch mẫu của demo, không phải hướng dẫn chuyên môn. Tiến độ chi tiết ở [Issues](https://github.com/vku2-open-source-2026/junctura-clinic/issues).
 
