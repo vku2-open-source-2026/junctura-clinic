@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
-import { ActionList, AiSummaryPanel, AlertBanner, Badge, Button, ConfirmDialog, PatientBanner, Section, SourceBadge, StaleNotice, TabPanel, Tabs, WorkspaceLayout, useToast } from "@junctura/health-ui";
+import { ActionList, AiSummaryPanel, AlertBanner, Badge, Button, ConfirmDialog, PatientBanner, ProvenanceLink, Section, SourceBadge, StaleNotice, TabPanel, Tabs, WorkspaceLayout, useToast } from "@junctura/health-ui";
 import { ArrowLeft, CreditCard, FileOutput, Pill, Plus, ShieldAlert, Stethoscope, Syringe } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ApiError, getPatient, getSummary, setReferralStatus, stopMedication } from "./api";
@@ -11,7 +11,7 @@ import { EventList, ReferralProgress, UrgencyBadge } from "./parts";
 import { dueLabel } from "./Lists";
 import { Link, navigate } from "./router";
 import { Remote, useRemote, useSession } from "./session";
-import type { PatientRecord, ReferralStatus } from "./types";
+import type { PatientRecord, PublicConfig, ReferralStatus } from "./types";
 
 const TAB_LABEL: Record<PatientTab, string> = { summary: "Tổng quan", medications: "Thuốc đang dùng", vaccinations: "Tiêm chủng", referrals: "Chuyển tuyến", history: "Lịch sử" };
 const ID_BASE = "record";
@@ -43,7 +43,7 @@ function Summary({ record, onAllergy, onCondition, onInsurance }: { record: Pati
 
 type Dialog = "exam" | "vaccinate" | "referral" | "allergy" | "condition" | "medication" | "insurance";
 
-export function PatientRecordPage({ patientId, tab, search = "" }: { patientId: string; tab: PatientTab; search?: string }) {
+export function PatientRecordPage({ patientId, tab, search = "", provenance }: { patientId: string; tab: PatientTab; search?: string; provenance?: PublicConfig["provenance"] }) {
   const { settings, setCrumbs, can, station, expire } = useSession();
   const { notify } = useToast();
   const { state, reload } = useRemote(signal => getPatient(settings, patientId, signal), [settings, patientId]);
@@ -97,7 +97,8 @@ export function PatientRecordPage({ patientId, tab, search = "" }: { patientId: 
                 {can("refer") && <Button variant="secondary" icon={<FileOutput aria-hidden className="size-4" />} onClick={() => setDialog("referral")}>Lập phiếu chuyển tuyến</Button>}
               </div>
             </div>
-            <PatientBanner name={record.patientName} recordId={record.patientId} birthYear={record.birthYear} sex={record.sex} allergy={allergy} extra={record.ward} />
+            <PatientBanner name={record.patientName} recordId={record.patientId} birthYear={record.birthYear} sex={record.sex} allergy={allergy} extra={record.ward}
+              actions={loaded.coreId ? <ProvenanceLink {...provenance} collection="clinic_patients" recordId={loaded.coreId} /> : undefined} />
             {allergy.state === "recorded" && (
               <AlertBanner level={severe ? "critical" : "warning"} title={severe ? "Có dị ứng nặng" : "Có dị ứng đã ghi nhận"}>{record.allergies.map(item => `${item.substance}: ${item.reaction} (${severityLabel(item.severity).toLowerCase()})`).join("; ")}</AlertBanner>
             )}

@@ -177,6 +177,12 @@ export function createApp({ config, data, verifier, summarizer }) {
       if ((match = /^\/api\/patients\/([A-Za-z0-9-]{1,32})$/.exec(path))) {
         const patient = await data.get(match[1]);
         if (!patient) throw new DomainError("patient-not-found", 404);
+        if (config.provenance) {
+          const { patients, referrals } = await data.reportSource();
+          const coreIdsByReferral = new Map(referrals.filter(row => row.patient_id === patient.patientId).map(row => [row.referral_id, row._coreId]));
+          patient.coreId = patients.find(row => row.patient_id === patient.patientId)?._coreId;
+          patient.referrals = patient.referrals.map(referral => ({ ...referral, coreId: coreIdsByReferral.get(referral.referralId) }));
+        }
         await data.log(user, "patient.view", match[1]);
         return [200, patient];
       }
@@ -319,7 +325,7 @@ export function createApp({ config, data, verifier, summarizer }) {
     }
     if (url.pathname === "/api/config") {
       if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "method-not-allowed" }, { allow: "GET, HEAD" });
-      return send(res, 200, { issuer: config.issuer, clientId: config.webClientId, facility: data.facility });
+      return send(res, 200, { issuer: config.issuer, clientId: config.webClientId, facility: data.facility, provenance: config.provenance ?? null });
     }
     let user;
     try {

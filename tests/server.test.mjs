@@ -5,7 +5,10 @@ import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { startApp } from "./helpers.mjs";
+import { createApp } from "../server/app.mjs";
+import { loadConfig } from "../server/config.mjs";
+import { buildClinicData } from "../server/data.mjs";
+import { CLIENT, ISSUER, createFakeCore, fixture, startApp } from "./helpers.mjs";
 
 const get = async (base, path, token, init = {}) => {
   const response = await fetch(base + path, { ...init, headers: { ...(token && { authorization: `Bearer ${token}` }) } });
@@ -21,8 +24,37 @@ test("health and public config need no sign-in", async () => {
     assert.equal((await get(app.base, "/healthz")).status, 200);
     const config = await get(app.base, "/api/config");
     assert.equal(config.status, 200);
-    assert.deepEqual(Object.keys(config.body).sort(), ["clientId", "facility", "issuer"]);
+    assert.deepEqual(Object.keys(config.body).sort(), ["clientId", "facility", "issuer", "provenance"]);
+    assert.equal(config.body.provenance, null);
   } finally { await app.close(); }
+});
+
+test("configured provenance publishes the console and uses Core IDs on authenticated patient details", async () => {
+  const consoleUrl = "https://console.example.test";
+  const ownerAppId = "b531fabf-586e-4bf4-9b6e-2df6df30cc17";
+  const config = loadConfig({ env: {
+    JUNCTURA_CLINIC_ENV: "/nonexistent.env", JUNCTURA_ISSUER: ISSUER, JUNCTURA_WEB_CLIENT_ID: CLIENT,
+    JUNCTURA_CONSOLE_URL: consoleUrl, JUNCTURA_APP_ID: ownerAppId,
+  } });
+  const client = createFakeCore();
+  const data = await buildClinicData({ client, ...fixture });
+  const handle = createApp({ config, data, verifier: async () => ({ preferred_username: "ysi.tramyte" }) });
+  const request = async (url, authorization) => {
+    const response = {};
+    await handle({ url, method: "GET", headers: { authorization } }, {
+      writeHead(status) { response.status = status; },
+      end(payload) { response.body = JSON.parse(payload); },
+    });
+    return response;
+  };
+  assert.deepEqual((await request("/api/config")).body.provenance, { consoleUrl, ownerAppId });
+  assert.equal((await request("/api/patients/P0001")).status, 401);
+  const record = await request("/api/patients/P0001", "Bearer staff");
+  assert.equal(record.status, 200);
+  const patient = client.records("clinic_patients").find(row => row.data.patient_id === "P0001");
+  const referral = client.records("clinic_referrals").find(row => row.data.referral_id === "CT-1");
+  assert.equal(record.body.coreId, patient.id);
+  assert.equal(record.body.referrals[0].coreId, referral.id);
 });
 
 test("patient data requires a valid token", async () => {

@@ -9,6 +9,7 @@ All notable changes to Junctura Clinic are recorded here. The format follows
 
 ## Unreleased
 
+- Add provenance links to patient and referral details when the Junctura console is configured.
 - Answer capability calls from one read of the Core state and number audit lines from the audit collection alone, so `referral-summary` answers inside its 3-second timeout.
 
 ## [0.2.1] - 2026-12-01

@@ -142,7 +142,7 @@ function StaffApp() {
   let page;
   if (path === "/") page = <Today />;
   else if (path === "/patients") page = <Patients search={search} />;
-  else if (tabsPath && patientId !== null) page = <PatientRecordPage patientId={patientId} tab={tabFromPath(tabsPath[2])} search={search} />;
+  else if (tabsPath && patientId !== null) page = <PatientRecordPage patientId={patientId} tab={tabFromPath(tabsPath[2])} search={search} provenance={config?.provenance} />;
   else if (path === "/vaccinations") page = <Vaccinations />;
   else if (path === "/referrals") page = <Referrals />;
   else if (path === "/reception") page = <Reception />;
@@ -156,7 +156,7 @@ function StaffApp() {
 
   return (
     <SessionProvider value={{ settings: settings!, facility: config!.facility, expire, setCrumbs, me, can, station: state.station, setStation, stations: state.stations, stationId, setStations, setStationId }}>
-      {slipPatient !== null && slipReferral !== null ? <ReferralSlip patientId={slipPatient} referralId={slipReferral} /> : (
+      {slipPatient !== null && slipReferral !== null ? <ReferralSlip patientId={slipPatient} referralId={slipReferral} provenance={config?.provenance} /> : (
       <AppShell product="Clinic" nav={nav} current={currentNav(nav, path)} onNavigate={navigate} breadcrumbs={crumbs}
         status={<Badge tone="neutral">Bản demo · dữ liệu giả lập</Badge>}
         unit={{ name: "Junctura Clinic", stations: state.stations, currentStationId: stationId, onStationChange: setStationId }}
