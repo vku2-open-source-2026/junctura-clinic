@@ -12,7 +12,7 @@ const DEFAULT_PROVIDER_PORT = 8443;
  * Configuration comes from the environment. For the local demo, the credentials file
  * that `npm run demo:setup` (junctura-health) wrote for this app is read too; real
  * environment variables win over the file. Nothing here is ever sent to a browser
- * except the public issuer and the public web client id.
+ * except the public issuer, web client id and provenance settings.
  */
 export function loadConfig({ env = process.env, cwd = process.cwd() } = {}) {
   const healthDir = resolve(cwd, env.JUNCTURA_HEALTH_DIR ?? "../junctura-health");
@@ -22,6 +22,8 @@ export function loadConfig({ env = process.env, cwd = process.cwd() } = {}) {
 
   const issuer = get("JUNCTURA_ISSUER");
   const webClientId = get("JUNCTURA_WEB_CLIENT_ID");
+  const consoleUrl = get("JUNCTURA_CONSOLE_URL");
+  const ownerAppId = get("JUNCTURA_APP_ID");
   if (!issuer || !webClientId) {
     throw new Error("JUNCTURA_ISSUER and JUNCTURA_WEB_CLIENT_ID are required. Run `npm run demo:setup` in junctura-health, or set them in the environment.");
   }
@@ -45,6 +47,7 @@ export function loadConfig({ env = process.env, cwd = process.cwd() } = {}) {
     /** Where to fetch the signing keys when the public issuer address is not reachable from here (for example inside a container). Tokens are still checked against `issuer`. */
     issuerInternal: (get("JUNCTURA_ISSUER_INTERNAL") ?? issuer).replace(/\/+$/, ""),
     webClientId,
+    provenance: consoleUrl && ownerAppId ? Object.freeze({ consoleUrl, ownerAppId }) : null,
     port,
     host: get("HOST") ?? "127.0.0.1",
     healthDir,

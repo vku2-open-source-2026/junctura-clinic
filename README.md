@@ -248,6 +248,8 @@ Máy chủ đọc kết nối từ `.junctura/demo/junctura-clinic.env` do `demo
 | `JUNCTURA_URL`, `JUNCTURA_APP_CLIENT_ID`, `JUNCTURA_APP_CLIENT_SECRET` | Địa chỉ Junctura DX-OS và thông tin ứng dụng backend để đọc/ghi `/v2/data` (và gọi năng lực) | đọc từ file thông tin demo |
 | `PORT`, `HOST` | Địa chỉ lắng nghe của giao diện và API | `5181`, `127.0.0.1` |
 | `JUNCTURA_ISSUER_INTERNAL` | Địa chỉ dùng để lấy khóa xác thực khi địa chỉ công khai của Junctura không truy cập được từ nơi chạy Clinic (ví dụ trong container). Token vẫn được kiểm tra theo địa chỉ công khai | bằng `JUNCTURA_ISSUER` |
+| `JUNCTURA_CONSOLE_URL` | Địa chỉ công khai của console Junctura dùng cho nút Xem nguồn gốc. Cần đặt cùng `JUNCTURA_APP_ID` | không có |
+| `JUNCTURA_APP_ID` | UUID của ứng dụng Clinic đã đăng ký trong Junctura, khác với mã OAuth client | không có |
 | `PROVIDER_TLS_CERT`, `PROVIDER_TLS_KEY` | Chứng chỉ và khóa (tạo bằng `npm run provider:pki -- clinic` trong junctura-dxos) để Junctura gọi Clinic qua HTTPS; thiếu thì không cung cấp năng lực | không có |
 | `PROVIDER_PORT`, `PROVIDER_BIND` | Cổng và địa chỉ của phần cung cấp năng lực | `8443`, `127.0.0.1` |
 | `AI_SUMMARY_URL`, `AI_SUMMARY_KEY`, `AI_SUMMARY_MODEL` | Dịch vụ tóm tắt AI (chat completions tương thích OpenAI). Thiếu thì tính năng không bật được | không có |

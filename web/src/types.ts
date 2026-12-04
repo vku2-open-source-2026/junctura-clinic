@@ -4,7 +4,10 @@ import type { AllergyState } from "@junctura/health-ui";
 
 export type Severity = "mild" | "moderate" | "severe";
 
-export interface PublicConfig { issuer: string; clientId: string; facility: string }
+export interface PublicConfig {
+  issuer: string; clientId: string; facility: string;
+  provenance: { consoleUrl: string; ownerAppId: string } | null;
+}
 export type Permission = "read" | "register" | "queue" | "exam" | "vaccinate" | "refer" | "audit.read" | "report" | "settings.write";
 export interface Me { username: string; displayName: string; role: string; permissions: Permission[] }
 
@@ -16,6 +19,7 @@ export interface PatientSummary {
 export interface Diagnosis { code?: string; name: string }
 export interface VaccineDue { vaccine: string; code: string; nextDose: number; due: string; state: "overdue" | "soon"; daysLate: number }
 export interface Referral {
+  coreId?: string;
   referralId: string; issuedAt: string; toFacility: string; urgency: "routine" | "urgent" | "emergency"; reason: string;
   provisionalDiagnosis?: Diagnosis; treatmentGiven?: string;
   status: ReferralStatus; viewCount?: number; viewedAt?: string;
@@ -27,6 +31,7 @@ export interface Prescription { name: string; dose: string; ongoing?: boolean }
 export interface Encounter { date: string; reason: string; diagnosis?: Diagnosis; vitals?: Vitals; notes?: string; advice?: string; prescriptions?: Prescription[]; by?: string }
 
 export interface PatientRecord {
+  coreId?: string;
   patientId: string; patientName: string; birthYear: number; sex: "male" | "female"; ward: string;
   phone?: string; insuranceNo?: string;
   allergyState: "recorded" | "none-known" | "not-recorded";

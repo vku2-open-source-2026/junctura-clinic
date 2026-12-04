@@ -1,15 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
-import { Button, ErrorState, Skeleton } from "@junctura/health-ui";
+import { Button, ErrorState, ProvenanceLink, Skeleton } from "@junctura/health-ui";
 import { ArrowLeft, Printer } from "lucide-react";
 import { getPatient } from "./api";
 import { allergyView } from "./domain";
 import { ageOf, formatDate, severityLabel, sexLabel, urgencyLabel } from "./format";
 import { navigate } from "./router";
 import { useRemote, useSession } from "./session";
+import type { PublicConfig } from "./types";
 
 /** A plain page to print or save as PDF: no menus, black on white. */
-export function ReferralSlip({ patientId, referralId }: { patientId: string; referralId: string }) {
+export function ReferralSlip({ patientId, referralId, provenance }: { patientId: string; referralId: string; provenance?: PublicConfig["provenance"] }) {
   const { settings, facility } = useSession();
   const { state, reload } = useRemote(signal => getPatient(settings, patientId, signal), [settings, patientId]);
   if (state.status === "loading") return <div className="mx-auto max-w-3xl p-8"><Skeleton lines={6} /></div>;
@@ -21,9 +22,12 @@ export function ReferralSlip({ patientId, referralId }: { patientId: string; ref
   const allergy = allergyView(record);
   return (
     <div className="min-h-screen bg-app p-4 print:bg-white print:p-0">
-      <div className="mx-auto mb-4 flex max-w-3xl justify-between gap-3 print:hidden">
+      <div className="mx-auto mb-4 flex max-w-3xl flex-wrap items-center justify-between gap-3 print:hidden">
         <Button variant="ghost" icon={<ArrowLeft aria-hidden className="size-4" />} onClick={() => navigate(back)}>Về hồ sơ</Button>
-        <Button icon={<Printer aria-hidden className="size-4" />} onClick={() => window.print()}>In phiếu</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {referral.coreId && <ProvenanceLink {...provenance} collection="clinic_referrals" recordId={referral.coreId} />}
+          <Button icon={<Printer aria-hidden className="size-4" />} onClick={() => window.print()}>In phiếu</Button>
+        </div>
       </div>
       <article aria-label="Phiếu chuyển tuyến" className="mx-auto max-w-3xl space-y-5 rounded-lg border border-line bg-surface p-8 text-ink print:max-w-none print:rounded-none print:border-0 print:p-0 print:text-black">
         <header className="space-y-1 border-b border-line pb-4 text-center">

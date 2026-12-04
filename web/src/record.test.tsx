@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { addEncounter, createPatient, enqueue, getAudit, getJunctureCalls, getPatient, getQueue, listPatients } from "./api";
 import { Patients } from "./Patients";
 import { PatientRecordPage } from "./Record";
+import { ReferralSlip } from "./ReferralSlip";
 import { Audit } from "./Audit";
 import { JunctureCalls } from "./JunctureCalls";
 import { Reception } from "./Reception";
@@ -37,6 +38,46 @@ HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { t
 HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.removeAttribute("open"); };
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+describe("record provenance", () => {
+  const provenance = { consoleUrl: "https://console.example.test/", ownerAppId: "b531fabf-586e-4bf4-9b6e-2df6df30cc17" };
+  const coreId = "0a5350a5-1217-43a0-97fb-71001e706b74";
+  const referralCoreId = "205a70d5-5af9-487d-b2fc-fc35667e5be0";
+
+  it("links the patient detail to its Core record", async () => {
+    mocked.getPatient.mockResolvedValue({ ...base, coreId });
+    wrap(<PatientRecordPage patientId="P0001" tab="summary" provenance={provenance} />, ["read"]);
+    const link = await screen.findByRole("link", { name: `Xem nguồn gốc của ${coreId}` });
+    expect(link.getAttribute("href")).toBe(`https://console.example.test/#/lineage?ownerAppId=${provenance.ownerAppId}&collection=clinic_patients&id=${coreId}`);
+  });
+
+  it("links the referral slip to its own Core record", async () => {
+    mocked.getPatient.mockResolvedValue({ ...base, coreId, referrals: [{
+      coreId: referralCoreId, referralId: "CT-1", issuedAt: "2026-11-01", toFacility: "Bệnh viện", reason: "Cần theo dõi", urgency: "routine", status: "issued",
+    }] });
+    wrap(<ReferralSlip patientId="P0001" referralId="CT-1" provenance={provenance} />);
+    const link = await screen.findByRole("link", { name: `Xem nguồn gốc của ${referralCoreId}` });
+    expect(link.getAttribute("href")).toBe(`https://console.example.test/#/lineage?ownerAppId=${provenance.ownerAppId}&collection=clinic_referrals&id=${referralCoreId}`);
+  });
+
+  it.each([
+    null,
+    { ...provenance, consoleUrl: "" },
+    { ...provenance, ownerAppId: "" },
+  ])("hides the link with incomplete provenance settings (%j)", async settings => {
+    mocked.getPatient.mockResolvedValue({ ...base, coreId });
+    wrap(<PatientRecordPage patientId="P0001" tab="summary" provenance={settings} />);
+    await screen.findByText(base.patientName);
+    expect(screen.queryByRole("link", { name: /Xem nguồn gốc/ })).toBeNull();
+  });
+
+  it("hides the link when only the displayed patient code is available", async () => {
+    mocked.getPatient.mockResolvedValue(base);
+    wrap(<PatientRecordPage patientId="P0001" tab="summary" provenance={provenance} />);
+    await screen.findByText(base.patientName);
+    expect(screen.queryByRole("link", { name: /Xem nguồn gốc/ })).toBeNull();
+  });
+});
 
 describe("record page", () => {
   it("says allergies are not recorded instead of none", async () => {
