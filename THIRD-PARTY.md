@@ -33,7 +33,7 @@ Phụ thuộc gián tiếp của `qrcode` (đều MIT hoặc ISC): `dijkstrajs`,
 
 **Phông chữ.** Inter và JetBrains Mono được phát hành theo [SIL Open Font License 1.1](https://openfontlicense.org/), cho phép dùng và phân phối kèm phần mềm. Phông được cài như thư viện npm và không bị sửa đổi.
 
-Bản build giữ toàn văn giấy phép OFL của hai họ phông trong `web/dist/notices/`.
+Bản build giữ toàn văn giấy phép OFL của hai họ phông trong `web/dist/notices/`. Tệp `THIRD-PARTY-NOTICES.txt` cùng thư mục giữ thông báo bản quyền và toàn văn giấy phép của thư viện trình duyệt theo lockfile.
 
 ## 3. Công cụ phát triển (không phân phối)
 
@@ -56,7 +56,8 @@ Các gói MPL-2.0 là công cụ biên dịch (như `lightningcss`), được d�
 | Dữ liệu | Nguồn | Ghi chú |
 | --- | --- | --- |
 | Hồ sơ người bệnh mẫu | Do bộ sinh [`junctura-health/seed`](https://github.com/vku2-open-source-2026/junctura-health/tree/main/seed) tạo ra | **Giả lập hoàn toàn**, không mô tả người thật |
-| Danh mục ICD-10 và thuốc (`server/catalog/`) | Danh sách ngắn do dự án tự soạn cho bản demo | Mã bệnh theo ICD-10 của WHO. Không phải tài liệu tra cứu chuyên môn |
+| Danh mục chẩn đoán mẫu | [`seed/catalog/diagnoses.json` của Junctura Health](https://github.com/vku2-open-source-2026/junctura-health/blob/main/seed/catalog/diagnoses.json) | Mã `DEMO-` và nhãn do nhóm soạn, Apache-2.0 |
+| Danh mục thuốc mẫu (`server/catalog/medicines.json`) | Danh sách ngắn do dự án soạn | Dùng để gợi ý khi trình diễn |
 
 ## 5. Dịch vụ bên ngoài (tùy chọn)
 

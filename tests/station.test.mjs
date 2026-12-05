@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { buildClinicData } from "../server/data.mjs";
 import { createFakeCore, fixture, startApp } from "./helpers.mjs";
@@ -114,16 +117,24 @@ test("a referral shows how often the receiving side read it through Junctura, an
   } finally { await app.close(); }
 });
 
-test("catalog search folds diacritics and only suggests", async () => {
-  const app = await startApp();
+test("catalog search uses the Health sample catalog and folds diacritics", async t => {
+  const healthDir = mkdtempSync(join(tmpdir(), "junctura-clinic-catalog-"));
+  t.after(() => rmSync(healthDir, { recursive: true, force: true }));
+  const catalogDir = join(healthDir, "seed/catalog");
+  mkdirSync(catalogDir, { recursive: true });
+  const diagnosis = { code: "DEMO-001", name: "Huyết áp thường cao khi đo lại" };
+  writeFileSync(join(catalogDir, "diagnoses.json"), JSON.stringify({ bloodPressure: diagnosis }));
+  const app = await startApp({ healthDir });
+  t.after(() => app.close());
   const call = api(app);
-  try {
-    const icd = await call("/api/catalog/icd10?q=tang%20huyet");
-    assert.deepEqual(icd.body.items, [{ code: "I10", name: "Tăng huyết áp vô căn" }]);
-    assert.equal((await call("/api/catalog/medicines?q=amoxi")).body.items[0].name, "Amoxicillin");
-    assert.deepEqual((await call("/api/catalog/icd10?q=")).body.items, []);
-    assert.equal((await call("/api/catalog/secrets?q=a")).status, 404);
-  } finally { await app.close(); }
+  for (const query of ["huyet%20ap", "demo-001"]) {
+    const result = await call(`/api/catalog/diagnoses?q=${query}`);
+    assert.deepEqual(result.body.items, [diagnosis]);
+  }
+  assert.equal((await call("/api/catalog/medicines?q=amoxi")).body.items[0].name, "Amoxicillin");
+  assert.deepEqual((await call("/api/catalog/diagnoses?q=")).body.items, []);
+  assert.equal((await call("/api/catalog/icd10?q=a09")).status, 404);
+  assert.equal((await call("/api/catalog/secrets?q=a")).status, 404);
 });
 
 test("reports count without naming anyone, export safe CSV, and need the report permission", async () => {

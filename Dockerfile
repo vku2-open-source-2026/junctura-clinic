@@ -9,7 +9,7 @@ RUN npm ci --omit=dev
 COPY web/package.json web/package-lock.json web/
 RUN npm --prefix web ci
 COPY web web
-COPY scripts/copy-font-notices.mjs scripts/
+COPY LICENSE NOTICE ./
 RUN npm run build
 
 # Stage 2: a small runtime image with the server, its production libraries and the built interface.

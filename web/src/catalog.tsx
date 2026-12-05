@@ -6,8 +6,8 @@ import { searchCatalog } from "./api";
 import { useSession } from "./session";
 import type { CatalogItem } from "./types";
 
-/** Suggestions from the station's short ICD-10 or medicine list while typing; typing anything else is still allowed. */
-export function useCatalog(kind: "icd10" | "medicines", query: string): CatalogItem[] {
+/** Suggestions from the station's sample diagnosis or medicine list while typing; typing anything else is still allowed. */
+export function useCatalog(kind: "diagnoses" | "medicines", query: string): CatalogItem[] {
   const { settings } = useSession();
   const [items, setItems] = useState<CatalogItem[]>([]);
   useEffect(() => {
@@ -22,14 +22,14 @@ export function useCatalog(kind: "icd10" | "medicines", query: string): CatalogI
   return items;
 }
 
-/** Diagnosis name with ICD-10 suggestions; choosing a suggestion also fills the code. The code can still be typed by hand. */
+/** Diagnosis name with sample diagnosis suggestions; choosing a suggestion also fills the code. The code can still be typed by hand. */
 export function DiagnosisInputs({ code, name, onChange, error, nameLabel = "Chẩn đoán" }: { code: string; name: string; onChange: (value: { code: string; name: string }) => void; error?: string; nameLabel?: string }) {
   const listId = useId();
-  const items = useCatalog("icd10", name);
+  const items = useCatalog("diagnoses", name);
   return (
     <div className="grid gap-3 sm:grid-cols-[8rem_1fr]">
-      <TextField label="Mã bệnh" hint="ICD-10" value={code} onChange={event => onChange({ code: event.target.value, name })} />
-      <TextField label={nameLabel} hint="Gõ tên hoặc mã để chọn từ danh mục" value={name} list={listId} autoComplete="off" error={error}
+      <TextField label="Mã bệnh" hint="Mã mẫu hoặc nhập tay" value={code} onChange={event => onChange({ code: event.target.value, name })} />
+      <TextField label={nameLabel} hint="Gõ tên hoặc mã trong danh mục chẩn đoán mẫu" value={name} list={listId} autoComplete="off" error={error}
         onChange={event => { const picked = items.find(item => item.name === event.target.value); onChange({ code: picked?.code ?? code, name: event.target.value }); }} />
       <datalist id={listId}>{items.map(item => <option key={item.code} value={item.name}>{item.code}</option>)}</datalist>
     </div>
