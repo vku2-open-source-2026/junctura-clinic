@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { AlertBanner, Button, Dialog, SelectField, TextAreaField, TextField, useToast } from "@junctura/health-ui";
 import { Plus, Trash2 } from "lucide-react";
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { addCondition, addEncounter, addMedication, addReferral, addVaccination, ApiError, createPatient, enqueue, saveAllergies, saveInsurance } from "./api";
 import { DiagnosisInputs, MedicineInput } from "./catalog";
 import { nextDoseOf, VACCINES } from "./domain";
@@ -95,6 +95,30 @@ function AllergyOverride({ conflicts, confirmed, reason, onConfirmed, onReason, 
   );
 }
 
+function useAllergyOverride() {
+  const [conflicts, setConflicts] = useState<AllergyConflict[]>([]);
+  const [confirmed, setConfirmed] = useState(false);
+  const [reason, setReason] = useState("");
+  const revision = useRef(0);
+  return {
+    conflicts, confirmed, reason, setConfirmed, setReason,
+    reset() {
+      revision.current += 1;
+      setConflicts([]);
+      setConfirmed(false);
+      setReason("");
+    },
+    handleConflict() {
+      const submitted = revision.current;
+      return (error: ApiError) => {
+        if (error.code !== "allergy-conflict") return false;
+        if (submitted === revision.current) setConflicts((error.body.conflicts as AllergyConflict[]) ?? []);
+        return true;
+      };
+    },
+  };
+}
+
 // ---------------------------------------------------------------- new patient
 
 /** With `withQueue`, the new person also gets a ticket in today's line in the same step. */
@@ -172,12 +196,17 @@ export function ExamDialog({ record, queueId, open, onClose, onSaved }: { record
   const submit = useSubmit<PatientRecord>();
   const [form, setForm] = useState(EMPTY_EXAM);
   const [rows, setRows] = useState<PrescriptionRow[]>([]);
-  const [conflicts, setConflicts] = useState<AllergyConflict[]>([]);
-  const [confirmed, setConfirmed] = useState(false);
-  const [reason, setReason] = useState("");
+  const { conflicts, confirmed, reason, setConfirmed, setReason, reset: resetOverride, handleConflict } = useAllergyOverride();
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm(value => ({ ...value, [key]: event.target.value }));
-  const setRow = (index: number, patch: Partial<PrescriptionRow>) => setRows(list => list.map((row, i) => (i === index ? { ...row, ...patch } : row)));
-  const close = () => { setForm(EMPTY_EXAM); setRows([]); setConflicts([]); setConfirmed(false); setReason(""); submit.reset(); onClose(); };
+  const setRow = (index: number, patch: Partial<PrescriptionRow>) => {
+    if (patch.name !== undefined && patch.name !== rows[index]?.name) resetOverride();
+    setRows(list => list.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  };
+  const removeRow = (index: number) => {
+    if (rows[index]?.name) resetOverride();
+    setRows(list => list.filter((_, i) => i !== index));
+  };
+  const close = () => { setForm(EMPTY_EXAM); setRows([]); resetOverride(); submit.reset(); onClose(); };
 
   const save = () => submit.run(
     () => addEncounter(settings, record.patientId, {
@@ -189,11 +218,7 @@ export function ExamDialog({ record, queueId, open, onClose, onSaved }: { record
       overrideAllergy: confirmed, overrideReason: confirmed ? reason : undefined,
     }),
     saved => { notify("Đã lưu lượt khám", "ok"); close(); onSaved(saved); },
-    error => {
-      if (error.code !== "allergy-conflict") return false;
-      setConflicts((error.body.conflicts as AllergyConflict[]) ?? []);
-      return true;
-    },
+    handleConflict(),
   );
   const e = submit.errors;
   return (
@@ -218,7 +243,7 @@ export function ExamDialog({ record, queueId, open, onClose, onSaved }: { record
             <MedicineInput value={row.name} dose={row.dose} onChange={value => setRow(index, value)} />
             <TextField label="Liều dùng" value={row.dose} onChange={event => setRow(index, { dose: event.target.value })} />
             <label className="flex items-center gap-2 pb-2 text-sm text-ink"><input type="checkbox" className="size-4" checked={row.ongoing} onChange={event => setRow(index, { ongoing: event.target.checked })} />Dùng lâu dài</label>
-            <Button variant="ghost" aria-label={`Xóa thuốc ${index + 1}`} icon={<Trash2 aria-hidden className="size-4" />} onClick={() => setRows(list => list.filter((_, i) => i !== index))} />
+            <Button variant="ghost" aria-label={`Xóa thuốc ${index + 1}`} icon={<Trash2 aria-hidden className="size-4" />} onClick={() => removeRow(index)} />
           </div>
         ))}
         {e.prescriptions && <p role="alert" className="text-sm text-danger">{e.prescriptions}</p>}
@@ -242,12 +267,16 @@ export function VaccinateDialog({ record, code, open, onClose, onSaved }: { reco
   const [date, setDate] = useState("");
   const vaccine = VACCINES.find(item => item.code === chosen);
   const dose = chosen ? nextDoseOf(record, chosen) : null;
+  const severeAllergies = record.allergies.filter(item => item.severity === "severe");
   const close = () => { setLot(""); setDate(""); submit.reset(); onClose(); };
   const e = submit.errors;
   return (
     <FormDialog open={open} title={`Ghi mũi tiêm · ${record.patientName}`} onClose={close} submit={submit} submitLabel="Ghi mũi tiêm"
       onSubmit={() => submit.run(() => addVaccination(settings, record.patientId, only({ code: chosen, date, lot })), saved => { notify("Đã ghi mũi tiêm", "ok"); close(); onSaved(saved); })}>
       {record.allergyState === "not-recorded" && <AlertBanner level="notice" title="Chưa có thông tin dị ứng rõ ràng">Hỏi lại người bệnh về dị ứng trước khi tiêm.</AlertBanner>}
+      {severeAllergies.length > 0 && <AlertBanner level="warning" title="Có dị ứng nặng đã ghi nhận">
+        {severeAllergies.map(item => item.substance).join(", ")}. Kiểm tra lại thông tin dị ứng trước khi tiêm.
+      </AlertBanner>}
       <SelectField label="Vắc xin" required value={chosen} onChange={event => setChosen(event.target.value)} placeholder="Chọn vắc xin" error={e.code}
         options={VACCINES.map(item => ({ value: item.code, label: item.name }))} />
       {vaccine && (dose === null
@@ -354,20 +383,21 @@ export function MedicationDialog({ record, open, onClose, onSaved }: { record: P
   const { notify } = useToast();
   const submit = useSubmit<PatientRecord>();
   const [form, setForm] = useState({ name: "", dose: "", since: "" });
-  const [conflicts, setConflicts] = useState<AllergyConflict[]>([]);
-  const [confirmed, setConfirmed] = useState(false);
-  const [reason, setReason] = useState("");
+  const { conflicts, confirmed, reason, setConfirmed, setReason, reset: resetOverride, handleConflict } = useAllergyOverride();
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm(value => ({ ...value, [key]: event.target.value }));
-  const close = () => { setForm({ name: "", dose: "", since: "" }); setConflicts([]); setConfirmed(false); setReason(""); submit.reset(); onClose(); };
+  const close = () => { setForm({ name: "", dose: "", since: "" }); resetOverride(); submit.reset(); onClose(); };
   const e = submit.errors;
   return (
     <FormDialog open={open} title={`Thêm thuốc đang dùng · ${record.patientName}`} onClose={close} submit={submit} submitLabel="Thêm thuốc"
       onSubmit={() => submit.run(
         () => addMedication(settings, record.patientId, only({ ...form, overrideAllergy: confirmed, overrideReason: confirmed ? reason : undefined })),
         saved => { notify("Đã thêm thuốc", "ok"); close(); onSaved(saved); },
-        error => { if (error.code !== "allergy-conflict") return false; setConflicts((error.body.conflicts as AllergyConflict[]) ?? []); return true; },
+        handleConflict(),
       )}>
-      <MedicineInput value={form.name} dose={form.dose} error={e.name} onChange={value => setForm(current => ({ ...current, ...value }))} />
+      <MedicineInput value={form.name} dose={form.dose} error={e.name} onChange={value => {
+        if (value.name !== form.name) resetOverride();
+        setForm(current => ({ ...current, ...value }));
+      }} />
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField label="Liều dùng" required value={form.dose} onChange={set("dose")} error={e.dose} hint="Ví dụ: 5 mg x 1 lần/ngày" />
         <TextField label="Bắt đầu từ" type="date" hint="Để trống là hôm nay" value={form.since} onChange={set("since")} error={e.since} />
