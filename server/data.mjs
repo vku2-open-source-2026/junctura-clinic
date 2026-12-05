@@ -660,7 +660,13 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
     facility, staff,
     get today() { return clock(); },
     async list(query = "") { return listFrom(await readState(client), query); },
-    async get(patientId) { return getFrom(await readState(client), patientId); },
+    async get(patientId, { includeJuncturaPatientId = false } = {}) {
+      const state = await readState(client);
+      const record = getFrom(state, patientId);
+      if (!record || !includeJuncturaPatientId) return record;
+      const subject = patientRow(state, patientId).subject;
+      return subject ? { ...record, juncturaPatientId: subject } : record;
+    },
     async vaccinesDue(options) { return vaccinesDueFrom(await readState(client), options); },
     async referrals() { return referralsFrom(await readState(client)); },
     async overview() { return overviewFrom(await readState(client)); },

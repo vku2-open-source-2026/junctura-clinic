@@ -32,6 +32,7 @@ export interface Encounter { date: string; reason: string; diagnosis?: Diagnosis
 
 export interface PatientRecord {
   coreId?: string;
+  juncturaPatientId?: string;
   patientId: string; patientName: string; birthYear: number; sex: "male" | "female"; ward: string;
   phone?: string; insuranceNo?: string;
   allergyState: "recorded" | "none-known" | "not-recorded";

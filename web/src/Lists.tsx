@@ -64,7 +64,7 @@ export function Referrals() {
   const { state, reload } = useRemote(signal => getReferrals(settings, signal), [settings]);
   return (
     <div className="space-y-5">
-      <PageHeader title="Chuyển tuyến" description="Phiếu chuyển tuyến đã lập tại trạm. Bệnh viện nhận qua Junctura khi người bệnh đồng ý." />
+      <PageHeader title="Chuyển tuyến" description="Mở hồ sơ từ mục Người bệnh rồi chọn Lập phiếu chuyển tuyến. Bệnh viện tra cứu phiếu qua Junctura khi người bệnh đồng ý." />
       <Remote state={state} reload={reload}>
         {rows => (
           <DataTable<ReferralRow> caption="Phiếu chuyển tuyến" rows={rows} rowKey={row => row.referralId} onRowClick={row => navigate(`/patients/${encodeURIComponent(row.patientId)}/referrals`)} empty="Chưa có phiếu chuyển tuyến."
