@@ -254,7 +254,13 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
   const allPatients = state => [...state.patients].sort((a, b) => a.patient_id.localeCompare(b.patient_id));
   const listFrom = (state, query = "") => {
     const needle = fold(query.trim());
-    return allPatients(state).filter(patient => !needle || patient.name_fold.includes(needle) || patient.patient_id.toLowerCase().includes(needle)).map(patient => summary(state, patient));
+    const insurance = needle.replace(/\s/g, "");
+    const phone = /^[\d+.\s-]+$/.test(needle) ? needle.replace(/\D/g, "") : "";
+    return allPatients(state).filter(patient => !needle || patient.name_fold.includes(needle) ||
+      patient.patient_id.toLowerCase().includes(needle) ||
+      (insurance && patient.insurance_no?.replace(/\s/g, "").toLowerCase().includes(insurance)) ||
+      (phone && patient.phone?.replace(/[+.\s-]/g, "").includes(phone))
+    ).map(patient => summary(state, patient));
   };
 
   const vaccinesDueFrom = state => allPatients(state)
@@ -359,10 +365,14 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
   // ---------- writing ----------
   const nextPatientId = state => `P${String(state.patients.reduce((top, patient) => Math.max(top, Number(patient.patient_id.slice(1)) || 0), 0) + 1).padStart(4, "0")}`;
 
+  function guardDuplicate(state, input, patientId) {
+    const duplicate = state.patients.filter(patient => patient.patient_id !== patientId && patient.name_fold === fold(input.patientName) && patient.birth_year === input.birthYear);
+    if (duplicate.length && !input.confirmDuplicate) throw new DomainError("possible-duplicate", 409, { matches: duplicate.map(patient => summary(state, patient)) });
+  }
+
   async function createPatient(input, by) {
     const state = await readState(client);
-    const duplicate = state.patients.filter(patient => patient.name_fold === fold(input.patientName) && patient.birth_year === input.birthYear);
-    if (duplicate.length && !input.confirmDuplicate) throw new DomainError("possible-duplicate", 409, { matches: duplicate.map(patient => summary(state, patient)) });
+    guardDuplicate(state, input);
     const patientId = nextPatientId(state);
     const at = stamp();
     await createRecord(client, COLLECTIONS.patients, compact({
@@ -370,6 +380,19 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
       phone: input.phone, insurance_no: input.insuranceNo, no_known_allergies: false, created_at: at, updated_at: at,
     }));
     await log(by, "patient.create", patientId, "Thêm người bệnh mới");
+    return getFrom(await readState(client), patientId);
+  }
+
+  async function updatePatient(patientId, input, by) {
+    const state = await readState(client);
+    const patient = need(state, patientId);
+    const nameFold = fold(input.patientName);
+    if (patient.name_fold !== nameFold || patient.birth_year !== input.birthYear) guardDuplicate(state, input, patientId);
+    // The Core record schema stores phone as a string. An empty string removes a previously entered number.
+    await touch(state, patientId, {
+      name: input.patientName, name_fold: nameFold, birth_year: input.birthYear, sex: input.sex, ward: input.ward, phone: input.phone ?? "",
+    });
+    await log(by, "patient.update", patientId, "Cập nhật thông tin hành chính");
     return getFrom(await readState(client), patientId);
   }
 
@@ -654,7 +677,7 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
     },
     allergyConflicts: async (patientId, names) => allergyConflictsFrom(await readState(client), patientId, names),
     log,
-    createPatient, setInsurance, setReferralStatus, addStation, renameStation, selfTicket, setAllergies, addCondition, addMedication, stopMedication, addEncounter, addVaccination, addReferral,
+    createPatient, updatePatient, setInsurance, setReferralStatus, addStation, renameStation, selfTicket, setAllergies, addCondition, addMedication, stopMedication, addEncounter, addVaccination, addReferral,
     enqueue, callQueue: (id, by) => moveQueue(id, "call", by), finishQueue: (id, by) => moveQueue(id, "done", by), cancelQueue: (id, by) => moveQueue(id, "cancel", by),
     updateSettings,
     /** Raw collections for counts-only reports. */

@@ -9,6 +9,11 @@ All notable changes to Junctura Clinic are recorded here. The format follows
 
 ## Unreleased
 
+- Finish or discard called tickets from reception.
+- Show exam notes, vaccine lot numbers, and phone numbers on records and support searching by phone or insurance number.
+- Edit patient demographics from the record and audit changes.
+- Confirm referral cancellations, mark cancelled printouts, and exclude cancelled referrals from capability lookups.
+- Validate phone numbers and diagnosis names and localize audit details.
 - Preserve recorded allergies during replacement writes, use shared allergy matching, and refresh allergy warnings in prescribing and vaccination forms.
 
 ## [0.3.0] - 2026-12-04

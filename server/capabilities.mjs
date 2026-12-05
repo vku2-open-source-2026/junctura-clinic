@@ -40,7 +40,7 @@ const PROJECTIONS = {
     updatedAt: record.vaccinationsUpdatedAt ?? now,
   }),
   "referral-summary": (record, { input, facility }) => {
-    const item = record.referrals.find(referral => referral.referralId === input.referralId);
+    const item = record.referrals.find(referral => referral.referralId === input.referralId && referral.status !== "cancelled");
     return item && {
       referralId: item.referralId, issuedAt: item.issuedAt, fromFacility: facility, toFacility: item.toFacility, urgency: item.urgency, reason: item.reason,
       provisionalDiagnosis: diagnosisOf(item.provisionalDiagnosis), treatmentGiven: item.treatmentGiven ?? "Chưa ghi xử trí",

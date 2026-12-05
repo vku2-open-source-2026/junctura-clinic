@@ -1,0 +1,55 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Clinic patient demographic updates", "version": "1.0.0" },
+  "paths": {
+    "/api/patients/{patientId}": {
+      "put": {
+        "operationId": "updatePatient",
+        "description": "Requires the register permission. Replaces the demographic fields and records an audit entry.",
+        "security": [{ "staffToken": [] }],
+        "parameters": [
+          { "name": "patientId", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[A-Za-z0-9-]{1,32}$" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["patientName", "birthYear", "sex", "ward"],
+                "properties": {
+                  "patientName": { "type": "string", "minLength": 2, "maxLength": 80 },
+                  "birthYear": { "type": "integer", "minimum": 1900, "description": "At most the current year." },
+                  "sex": { "type": "string", "enum": ["female", "male"] },
+                  "ward": { "type": "string", "minLength": 1, "maxLength": 60 },
+                  "phone": { "type": "string", "description": "8 to 15 digits with an optional leading +, spaces, and hyphens. Omit or send an empty string to clear." },
+                  "confirmDuplicate": { "type": "boolean", "description": "Set only after confirming a possible duplicate is another person." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated patient record, in the same format as GET on this path.",
+            "content": { "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["patientId", "patientName", "birthYear", "sex", "ward", "phone", "allergies", "chronicConditions", "currentMedications", "encounters", "vaccinations", "vaccinesDue", "referrals"]
+              }
+            } }
+          },
+          "401": { "description": "Sign-in required." },
+          "403": { "description": "Staff member lacks permission to register patients." },
+          "404": { "description": "Patient record unavailable." },
+          "409": { "description": "Possible duplicate when changing the name or birth year. The response includes matching records." },
+          "415": { "description": "The request body must be JSON." },
+          "422": { "description": "Invalid demographic data. The response includes field-specific messages." }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": { "staffToken": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" } }
+  }
+}

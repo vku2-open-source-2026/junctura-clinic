@@ -34,7 +34,7 @@ export interface HistoryEvent { id: string; date: string; kind: "visit" | "vacci
 export function historyOf(record: PatientRecord): HistoryEvent[] {
   const events: HistoryEvent[] = [
     ...record.encounters.map((item, index) => ({ id: `e${index}`, date: item.date, kind: "visit" as const, title: item.reason, detail: encounterDetail(item) || undefined })),
-    ...record.vaccinations.map((item, index) => ({ id: `v${index}`, date: item.date, kind: "vaccine" as const, title: item.vaccine, detail: `Mũi ${item.doseNumber}` })),
+    ...record.vaccinations.map((item, index) => ({ id: `v${index}`, date: item.date, kind: "vaccine" as const, title: item.vaccine, detail: vaccinationDetail(item) })),
     ...record.referrals.map(item => ({ id: item.referralId, date: item.issuedAt.slice(0, 10), kind: "referral" as const, title: `Chuyển tuyến: ${item.toFacility}`, detail: item.reason })),
   ];
   return events.sort((a, b) => b.date.localeCompare(a.date));
@@ -67,5 +67,8 @@ export function vitalsText(vitals: Encounter["vitals"]): string {
 }
 
 export function encounterDetail(item: Encounter): string {
-  return [item.diagnosis?.name, vitalsText(item.vitals), item.prescriptions?.length ? `Thuốc: ${item.prescriptions.map(drug => `${drug.name} ${drug.dose}`).join("; ")}` : "", item.advice ? `Dặn dò: ${item.advice}` : ""].filter(Boolean).join(" · ");
+  return [item.diagnosis?.name, vitalsText(item.vitals), item.prescriptions?.length ? `Thuốc: ${item.prescriptions.map(drug => `${drug.name} ${drug.dose}`).join("; ")}` : "",
+    item.notes && `Ghi chú khám: ${item.notes}`, item.advice && `Dặn dò: ${item.advice}`].filter(Boolean).join(" · ");
 }
+
+export const vaccinationDetail = (item: PatientRecord["vaccinations"][number]): string => `Mũi ${item.doseNumber}${item.lot ? ` · Số lô: ${item.lot}` : ""}`;

@@ -4,8 +4,8 @@ import { ActionList, AiSummaryPanel, AlertBanner, Badge, Button, ConfirmDialog, 
 import { ArrowLeft, CreditCard, FileOutput, Pill, Plus, ShieldAlert, Stethoscope, Syringe } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ApiError, getPatient, getSummary, setReferralStatus, stopMedication } from "./api";
-import { allergyView, encounterDetail, historyOf, PATIENT_TABS, type PatientTab } from "./domain";
-import { AllergyDialog, ConditionDialog, ExamDialog, InsuranceDialog, MedicationDialog, ReferralDialog, VaccinateDialog } from "./Forms";
+import { allergyView, encounterDetail, historyOf, PATIENT_TABS, vaccinationDetail, type PatientTab } from "./domain";
+import { AllergyDialog, ConditionDialog, DemographicsDialog, ExamDialog, InsuranceDialog, MedicationDialog, ReferralDialog, VaccinateDialog } from "./Forms";
 import { formatDate, severityLabel } from "./format";
 import { EventList, ReferralProgress, UrgencyBadge } from "./parts";
 import { dueLabel } from "./Lists";
@@ -18,9 +18,12 @@ const ID_BASE = "record";
 
 function Empty({ children }: { children: string }) { return <p className="text-sm text-muted">{children}</p>; }
 
-function Summary({ record, onAllergy, onCondition, onInsurance }: { record: PatientRecord; onAllergy?: () => void; onCondition?: () => void; onInsurance?: () => void }) {
+function Summary({ record, onAllergy, onCondition, onInsurance, onDemographics }: { record: PatientRecord; onAllergy?: () => void; onCondition?: () => void; onInsurance?: () => void; onDemographics?: () => void }) {
   return (
     <div className="space-y-6">
+      <Section title="Thông tin hành chính" actions={onDemographics && <Button variant="ghost" onClick={onDemographics}>Sửa thông tin hành chính</Button>}>
+        <p className="text-sm">Số điện thoại: {record.phone || "Chưa ghi nhận"}</p>
+      </Section>
       <Section title="Thẻ BHYT" actions={onInsurance ? <Button variant="ghost" icon={<CreditCard aria-hidden className="size-4" />} onClick={onInsurance}>{record.insuranceNo ? "Sửa mã thẻ" : "Nhập mã thẻ"}</Button> : undefined}>
         {record.insuranceNo ? <p className="font-mono text-ink">{record.insuranceNo}</p> : <Empty>Chưa ghi nhận mã thẻ BHYT.</Empty>}
       </Section>
@@ -41,7 +44,7 @@ function Summary({ record, onAllergy, onCondition, onInsurance }: { record: Pati
   );
 }
 
-type Dialog = "exam" | "vaccinate" | "referral" | "allergy" | "condition" | "medication" | "insurance";
+type Dialog = "exam" | "vaccinate" | "referral" | "allergy" | "condition" | "medication" | "insurance" | "demographics";
 
 export function PatientRecordPage({ patientId, tab, search = "", provenance }: { patientId: string; tab: PatientTab; search?: string; provenance?: PublicConfig["provenance"] }) {
   const { settings, setCrumbs, can, station, expire } = useSession();
@@ -54,7 +57,7 @@ export function PatientRecordPage({ patientId, tab, search = "", provenance }: {
   const [summary, setSummary] = useState<{ loading: boolean; text?: string; kind?: "template" | "ai"; notice?: string }>({ loading: false });
   const rawQueue = Number(new URLSearchParams(search).get("queue"));
   const queueId = Number.isInteger(rawQueue) && rawQueue > 0 ? rawQueue : undefined;
-  useEffect(() => { setFresh(null); setSummary({ loading: false }); }, [patientId]);
+  useEffect(() => { setFresh(null); setDialog(null); setSummary({ loading: false }); }, [patientId]);
   const saved = (record: PatientRecord) => { setFresh(record); setSummary({ loading: false }); };
   const generate = async () => {
     setSummary({ loading: true });
@@ -74,7 +77,7 @@ export function PatientRecordPage({ patientId, tab, search = "", provenance }: {
     catch (error) { if (error instanceof ApiError && error.status === 401) return expire(); notify("Chưa ngừng được thuốc. Hãy thử lại.", "danger"); }
     setStopping(null);
   };
-  const name = state.status === "ready" ? state.data.patientName : null;
+  const name = state.status === "ready" ? (fresh?.patientId === state.data.patientId ? fresh : state.data).patientName : null;
   useEffect(() => {
     if (!name) return;
     setCrumbs([name]);
@@ -117,7 +120,9 @@ export function PatientRecordPage({ patientId, tab, search = "", provenance }: {
                 </Section>
                 <Section title="Tóm tắt"><AiSummaryPanel enabled={station.aiSummary} kind={summary.kind ?? "template"} summary={summary.text} loading={summary.loading} onGenerate={() => void generate()} />{summary.notice === "ai-unavailable" && <p role="status" className="mt-2 text-sm text-muted">Mô hình AI chưa trả lời, đây là bản tóm tắt theo mẫu.</p>}</Section>
               </>}>
-              <TabPanel tabsId={ID_BASE} id="summary" hidden={tab !== "summary"}><Summary record={record} onAllergy={can("exam") ? () => setDialog("allergy") : undefined} onCondition={can("exam") ? () => setDialog("condition") : undefined} onInsurance={can("register") ? () => setDialog("insurance") : undefined} /></TabPanel>
+              <TabPanel tabsId={ID_BASE} id="summary" hidden={tab !== "summary"}><Summary record={record} onAllergy={can("exam") ? () => setDialog("allergy") : undefined}
+                onCondition={can("exam") ? () => setDialog("condition") : undefined} onInsurance={can("register") ? () => setDialog("insurance") : undefined}
+                onDemographics={can("register") ? () => setDialog("demographics") : undefined} /></TabPanel>
               <TabPanel tabsId={ID_BASE} id="medications" hidden={tab !== "medications"}>
                 {can("exam") && <div className="mb-3"><Button variant="secondary" icon={<Pill aria-hidden className="size-4" />} onClick={() => setDialog("medication")}>Thêm thuốc đang dùng</Button></div>}
                 {record.currentMedications.length === 0 ? <Empty>Chưa ghi nhận thuốc đang dùng.</Empty> : (
@@ -133,7 +138,7 @@ export function PatientRecordPage({ patientId, tab, search = "", provenance }: {
               </TabPanel>
               <TabPanel tabsId={ID_BASE} id="vaccinations" hidden={tab !== "vaccinations"}>
                 {record.vaccinations.length === 0 ? <Empty>Chưa có mũi tiêm nào.</Empty> : (
-                  <EventList label="Các mũi đã tiêm" events={[...record.vaccinations].sort((a, b) => b.date.localeCompare(a.date)).map((item, index) => ({ id: `v${index}`, date: item.date, title: item.vaccine, detail: `Mũi ${item.doseNumber}` }))} />
+                  <EventList label="Các mũi đã tiêm" events={[...record.vaccinations].sort((a, b) => b.date.localeCompare(a.date)).map((item, index) => ({ id: `v${index}`, date: item.date, title: item.vaccine, detail: vaccinationDetail(item) }))} />
                 )}
               </TabPanel>
               <TabPanel tabsId={ID_BASE} id="referrals" hidden={tab !== "referrals"}>
@@ -160,6 +165,7 @@ export function PatientRecordPage({ patientId, tab, search = "", provenance }: {
             {dialog === "allergy" && <AllergyDialog record={record} open onClose={() => setDialog(null)} onSaved={saved} />}
             {dialog === "condition" && <ConditionDialog record={record} open onClose={() => setDialog(null)} onSaved={saved} />}
             {dialog === "insurance" && <InsuranceDialog record={record} open onClose={() => setDialog(null)} onSaved={saved} />}
+            {dialog === "demographics" && <DemographicsDialog record={record} open onClose={() => setDialog(null)} onSaved={saved} />}
             {dialog === "medication" && <MedicationDialog record={record} open onClose={() => setDialog(null)} onSaved={saved} />}
             <ConfirmDialog open={stopping !== null} title={`Ngừng ${stopping?.name ?? "thuốc"}?`} description="Thuốc sẽ rời danh sách đang dùng. Việc này được ghi vào nhật ký." danger confirmLabel="Ngừng thuốc" onConfirm={() => void confirmStop()} onCancel={() => setStopping(null)} />
           </div>

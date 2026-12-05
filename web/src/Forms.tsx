@@ -3,7 +3,7 @@
 import { AlertBanner, Button, Dialog, SelectField, TextAreaField, TextField, useToast } from "@junctura/health-ui";
 import { Plus, Trash2 } from "lucide-react";
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { addCondition, addEncounter, addMedication, addReferral, addVaccination, ApiError, createPatient, enqueue, saveAllergies, saveInsurance } from "./api";
+import { addCondition, addEncounter, addMedication, addReferral, addVaccination, ApiError, createPatient, enqueue, saveAllergies, saveInsurance, updatePatient } from "./api";
 import { DiagnosisInputs, MedicineInput } from "./catalog";
 import { nextDoseOf, VACCINES } from "./domain";
 import { PatientLink } from "./parts";
@@ -121,6 +121,40 @@ function useAllergyOverride() {
 
 // ---------------------------------------------------------------- new patient
 
+type Demographics = { patientName: string; birthYear: string; sex: string; ward: string; phone: string };
+
+function DemographicsFields({ form, set, errors, children }: {
+  form: Demographics; set: (key: keyof Demographics) => (event: { target: { value: string } }) => void; errors: Errors; children?: ReactNode;
+}) {
+  return (
+    <>
+      <TextField label="Họ và tên" required value={form.patientName} onChange={set("patientName")} error={errors.patientName} autoComplete="off" />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField label="Năm sinh" required inputMode="numeric" maxLength={4} value={form.birthYear} onChange={set("birthYear")} error={errors.birthYear} />
+        <SelectField label="Giới tính" required value={form.sex} onChange={set("sex")} options={SEX_OPTIONS} placeholder="Chọn" error={errors.sex} />
+      </div>
+      <TextField label="Xã/phường" required value={form.ward} onChange={set("ward")} error={errors.ward} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField label="Số điện thoại" hint="Không bắt buộc" inputMode="tel" value={form.phone} onChange={set("phone")} error={errors.phone} />
+        {children}
+      </div>
+    </>
+  );
+}
+
+function DuplicatePatientNotice({ matches, onConfirm, label, saving }: {
+  matches: PatientSummary[]; onConfirm: () => void; label: string; saving: boolean;
+}) {
+  if (!matches.length) return null;
+  return (
+    <div className="space-y-2 rounded-lg border border-warn/40 bg-warn/5 p-4">
+      <AlertBanner level="warning" title="Có hồ sơ cùng họ tên và năm sinh">Kiểm tra các hồ sơ này trước khi tiếp tục.</AlertBanner>
+      <ul className="space-y-1 text-sm">{matches.map(match => <li key={match.patientId}><PatientLink id={match.patientId} name={`${match.patientName} (${match.patientId})`} /> · {match.ward}</li>)}</ul>
+      <Button variant="secondary" loading={saving} onClick={onConfirm}>{label}</Button>
+    </div>
+  );
+}
+
 /** With `withQueue`, the new person also gets a ticket in today's line in the same step. */
 export function NewPatientDialog({ open, onClose, onCreated, withQueue = false }: { open: boolean; onClose: () => void; onCreated: (record: PatientRecord) => void; withQueue?: boolean }) {
   const { settings, stationId } = useSession();
@@ -157,16 +191,9 @@ export function NewPatientDialog({ open, onClose, onCreated, withQueue = false }
   return (
     <FormDialog open={open} title="Thêm người bệnh mới" onClose={close} onSubmit={() => save()} submit={submit} submitLabel={withQueue ? "Thêm và lấy số" : "Thêm người bệnh"}>
       <p className="text-sm text-muted">Chỉ cần thông tin để nhận diện. Dị ứng, bệnh mạn tính và thuốc ghi trong hồ sơ khi khám.</p>
-      <TextField label="Họ và tên" required value={form.patientName} onChange={set("patientName")} error={e.patientName} autoComplete="off" />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <TextField label="Năm sinh" required inputMode="numeric" maxLength={4} value={form.birthYear} onChange={set("birthYear")} error={e.birthYear} />
-        <SelectField label="Giới tính" required value={form.sex} onChange={set("sex")} options={SEX_OPTIONS} placeholder="Chọn" error={e.sex} />
-      </div>
-      <TextField label="Xã/phường" required value={form.ward} onChange={set("ward")} error={e.ward} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <TextField label="Số điện thoại" hint="Không bắt buộc" inputMode="tel" value={form.phone} onChange={set("phone")} error={e.phone} />
+      <DemographicsFields form={form} set={set} errors={e}>
         <TextField label="Mã thẻ BHYT" hint="Không bắt buộc, 15 ký tự" value={form.insuranceNo} onChange={set("insuranceNo")} error={e.insuranceNo} autoComplete="off" />
-      </div>
+      </DemographicsFields>
       {withQueue && (
         <>
           <TextAreaField label="Lý do đến khám" required rows={2} value={visit.reason} onChange={event => setVisit(value => ({ ...value, reason: event.target.value }))} error={e.reason} hint="Người này sẽ được cấp số thứ tự ngay" />
@@ -174,13 +201,37 @@ export function NewPatientDialog({ open, onClose, onCreated, withQueue = false }
         </>
       )}
       <Unplaced errors={e} shown={["patientName", "birthYear", "sex", "ward", "phone", "insuranceNo", ...(withQueue ? ["reason"] : [])]} />
-      {matches.length > 0 && (
-        <div className="space-y-2 rounded-lg border border-warn/40 bg-warn/5 p-4">
-          <AlertBanner level="warning" title="Có thể đã có hồ sơ này">Đã có người cùng họ tên và năm sinh. Mở hồ sơ cũ thay vì tạo trùng.</AlertBanner>
-          <ul className="space-y-1 text-sm">{matches.map(match => <li key={match.patientId}><PatientLink id={match.patientId} name={`${match.patientName} (${match.patientId})`} /> · {match.ward}</li>)}</ul>
-          <Button variant="secondary" loading={submit.saving} onClick={() => save(true)}>Đây là người khác, vẫn thêm mới</Button>
-        </div>
-      )}
+      <DuplicatePatientNotice matches={matches} onConfirm={() => void save(true)} label="Đây là người khác, vẫn thêm mới" saving={submit.saving} />
+    </FormDialog>
+  );
+}
+
+export function DemographicsDialog({ record, open, onClose, onSaved }: { record: PatientRecord; open: boolean; onClose: () => void; onSaved: (record: PatientRecord) => void }) {
+  const { settings } = useSession();
+  const { notify } = useToast();
+  const submit = useSubmit<PatientRecord>();
+  const [form, setForm] = useState<Demographics>({
+    patientName: record.patientName, birthYear: String(record.birthYear), sex: record.sex, ward: record.ward, phone: record.phone ?? "",
+  });
+  const [matches, setMatches] = useState<PatientSummary[]>([]);
+  const set = (key: keyof Demographics) => (event: { target: { value: string } }) => {
+    setForm(value => ({ ...value, [key]: event.target.value }));
+    if (key === "patientName" || key === "birthYear") setMatches([]);
+  };
+  const save = (confirmDuplicate = false) => submit.run(
+    () => updatePatient(settings, record.patientId, { ...form, birthYear: Number(form.birthYear), confirmDuplicate }),
+    saved => { notify("Đã cập nhật thông tin hành chính", "ok"); onClose(); onSaved(saved); },
+    error => {
+      if (error.code !== "possible-duplicate") return false;
+      setMatches((error.body.matches as PatientSummary[]) ?? []);
+      return true;
+    },
+  );
+  return (
+    <FormDialog open={open} title="Sửa thông tin hành chính" onClose={onClose} onSubmit={() => void save()} submit={submit} submitLabel="Lưu">
+      <DemographicsFields form={form} set={set} errors={submit.errors} />
+      <Unplaced errors={submit.errors} shown={Object.keys(form)} />
+      <DuplicatePatientNotice matches={matches} onConfirm={() => void save(true)} label="Đây là người khác, vẫn lưu" saving={submit.saving} />
     </FormDialog>
   );
 }
@@ -212,7 +263,7 @@ export function ExamDialog({ record, queueId, open, onClose, onSaved }: { record
     () => addEncounter(settings, record.patientId, {
       reason: form.reason,
       vitals: only({ temperatureC: form.temperatureC, pulse: form.pulse, systolic: form.systolic, diastolic: form.diastolic, spo2: form.spo2, weightKg: form.weightKg }),
-      diagnosis: form.diagnosisName ? only({ code: form.diagnosisCode, name: form.diagnosisName }) : undefined,
+      diagnosis: form.diagnosisName.trim() || form.diagnosisCode.trim() ? only({ code: form.diagnosisCode.trim(), name: form.diagnosisName.trim() }) : undefined,
       notes: form.notes, advice: form.advice, queueId,
       prescriptions: rows.filter(row => row.name || row.dose).map(row => ({ name: row.name, dose: row.dose, ongoing: row.ongoing })),
       overrideAllergy: confirmed, overrideReason: confirmed ? reason : undefined,
@@ -305,7 +356,7 @@ export function ReferralDialog({ record, open, onClose, onSaved }: { record: Pat
     <FormDialog open={open} title={`Lập phiếu chuyển tuyến · ${record.patientName}`} onClose={close} submit={submit} submitLabel="Lập phiếu"
       onSubmit={() => submit.run(() => addReferral(settings, record.patientId, {
         toFacility: form.toFacility, urgency: form.urgency, reason: form.reason, treatmentGiven: form.treatmentGiven,
-        provisionalDiagnosis: form.diagnosisName ? only({ code: form.diagnosisCode, name: form.diagnosisName }) : undefined,
+        provisionalDiagnosis: form.diagnosisName.trim() || form.diagnosisCode.trim() ? only({ code: form.diagnosisCode.trim(), name: form.diagnosisName.trim() }) : undefined,
       }), result => { notify(`Đã lập phiếu ${result.referralId}`, "ok"); close(); onSaved(result); })}>
       <div className="grid gap-4 sm:grid-cols-[1fr_11rem]">
         <TextField label="Chuyển đến" required value={form.toFacility} onChange={set("toFacility")} error={e.toFacility} hint="Ví dụ: Bệnh viện Đà Nẵng" />
