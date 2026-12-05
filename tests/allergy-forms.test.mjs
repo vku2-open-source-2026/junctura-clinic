@@ -38,6 +38,7 @@ test("Clinic web workflows", async t => {
   const { PatientRecordPage } = await vite.ssrLoadModule("/src/Record.tsx");
   const { Reception } = await vite.ssrLoadModule("/src/Reception.tsx");
   const { ReferralSlip } = await vite.ssrLoadModule("/src/ReferralSlip.tsx");
+  const { Vaccinations } = await vite.ssrLoadModule("/src/Lists.tsx");
   const { SessionProvider } = await vite.ssrLoadModule("/src/session.tsx");
   const { saveSession } = await vite.ssrLoadModule("/src/auth.ts");
   const { ToastProvider } = await vite.ssrLoadModule("@junctura/health-ui");
@@ -97,6 +98,47 @@ test("Clinic web workflows", async t => {
     view.unmount();
     open(VaccinateDialog, { ...record, allergies: [record.allergies[1]] });
     assert.equal(screen.queryByText("Có dị ứng nặng đã ghi nhận"), null);
+  });
+
+  await t.test("overdue reminders show and copy phone numbers only for record readers", async subtest => {
+    subtest.after(cleanup);
+    const phone = "0901234567";
+    const reminder = { vaccine: "Cúm mùa", code: "141", nextDose: 2, due: "2026-09-01", state: "overdue", daysLate: 61, birthYear: 1970 };
+    const due = [
+      { ...reminder, patientId: "P0001", patientName: "Nguyễn Văn An", phone },
+      { ...reminder, patientId: "P0002", patientName: "Trần Thị Bình" },
+      { ...reminder, patientId: "P0003", patientName: "Lê Văn Cường", state: "soon", daysLate: -3, phone },
+    ];
+    subtest.mock.method(globalThis, "fetch", async path => {
+      assert.equal(path, "/api/vaccinations");
+      return Response.json({ today: "2026-11-01", due });
+    });
+    const writeText = subtest.mock.fn(async () => {});
+    const previous = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    subtest.after(() => previous ? Object.defineProperty(navigator, "clipboard", previous) : delete navigator.clipboard);
+
+    const view = show(Vaccinations, {}, { ...session, can: permission => permission === "read" });
+    assert.ok(await screen.findByRole("columnheader", { name: "SĐT" }));
+    const row = name => within(screen.getByRole("row", { name: new RegExp(name) }));
+    assert.ok(row("Nguyễn Văn An").getByText(phone));
+    assert.ok(row("Trần Thị Bình").getByText("Chưa có SĐT"));
+    assert.equal(row("Trần Thị Bình").queryByRole("button", { name: /sao chép/i }), null);
+    assert.equal(row("Lê Văn Cường").queryByText(phone), null);
+    fireEvent.click(row("Nguyễn Văn An").getByRole("button", { name: "Sao chép SĐT" }));
+    assert.ok(await row("Nguyễn Văn An").findByRole("button", { name: "Đã sao chép SĐT" }));
+    assert.deepEqual(writeText.mock.calls.map(call => call.arguments), [[phone]]);
+
+    fireEvent.click(screen.getByRole("radio", { name: /^Quá hạn/ }));
+    assert.equal(screen.queryByText("Lê Văn Cường"), null);
+    assert.ok(screen.getByText(phone));
+    view.unmount();
+
+    show(Vaccinations, {}, { ...session, can: () => false });
+    assert.ok(await screen.findByText("Nguyễn Văn An"));
+    assert.equal(screen.queryByRole("columnheader", { name: "SĐT" }), null);
+    assert.equal(screen.queryByText(phone), null);
+    assert.equal(screen.queryByRole("button", { name: /sao chép/i }), null);
   });
 
   const patient = {

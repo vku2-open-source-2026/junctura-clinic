@@ -39,6 +39,12 @@ export function Vaccinations() {
               <DataTable<DueItem> caption="Mũi tiêm cần nhắc" rows={rows} rowKey={row => `${row.patientId}-${row.code}`} onRowClick={row => navigate(`/patients/${encodeURIComponent(row.patientId)}/vaccinations`)} empty="Không có mũi tiêm nào cần nhắc."
                 columns={[
                   { key: "name", header: "Người bệnh", sortValue: row => row.patientName, render: row => <PatientLink id={row.patientId} name={row.patientName} /> },
+                  ...(can("read") ? [{
+                    key: "phone", header: "SĐT", render: (row: DueItem) => {
+                      if (row.state !== "overdue") return "—";
+                      return row.phone ? <IdChip value={row.phone} label="SĐT" /> : "Chưa có SĐT";
+                    },
+                  }] : []),
                   { key: "vaccine", header: "Vắc xin", sortValue: row => row.vaccine },
                   { key: "nextDose", header: "Mũi", render: row => `Mũi ${row.nextDose}` },
                   { key: "due", header: "Hạn tiêm", sortValue: row => row.due, render: row => formatDate(row.due) },

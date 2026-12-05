@@ -53,7 +53,7 @@ export interface Overview {
   recentReferrals: (Referral & { patientId: string; patientName: string })[];
   queue: QueueEntry[];
 }
-export interface DueItem extends VaccineDue { patientId: string; patientName: string; birthYear: number }
+export interface DueItem extends VaccineDue { patientId: string; patientName: string; birthYear: number; phone?: string }
 export interface ReferralRow extends Referral { patientId: string; patientName: string }
 
 export type QueueState = "waiting" | "called" | "done" | "cancelled";
