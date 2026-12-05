@@ -52,14 +52,16 @@ test("configured provenance publishes the console and uses Core IDs on authentic
   };
   assert.deepEqual((await request("/api/config")).body.provenance, { consoleUrl, ownerAppId });
   assert.equal((await request("/api/patients/P0001")).status, 401);
-  const record = await request("/api/patients/P0001", "Bearer staff");
+  const path = "/api/patients/P0001?include=juncturaPatientId";
+  const record = await request(path, "Bearer staff");
   assert.equal(record.status, 200);
   const patient = client.records("clinic_patients").find(row => row.data.patient_id === "P0001");
   const referral = client.records("clinic_referrals").find(row => row.data.referral_id === "CT-1");
   assert.equal(record.body.coreId, patient.id);
   assert.equal(record.body.juncturaPatientId, patient.data.subject);
   assert.equal(record.body.referrals[0].coreId, referral.id);
-  const reception = await request("/api/patients/P0001", "Bearer reception");
+  assert.equal(Object.hasOwn((await request("/api/patients/P0001", "Bearer staff")).body, "juncturaPatientId"), false);
+  const reception = await request(path, "Bearer reception");
   assert.equal(reception.status, 200);
   assert.equal(Object.hasOwn(reception.body, "juncturaPatientId"), false);
 });

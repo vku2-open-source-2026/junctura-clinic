@@ -36,7 +36,8 @@ export const getConfig = () => request<PublicConfig>("/api/config");
 export const getMe = (settings: OidcSettings) => request<Me>("/api/me", settings);
 export const listPatients = (settings: OidcSettings, query: string, signal?: AbortSignal) =>
   request<{ patients: PatientSummary[] }>(`/api/patients?q=${enc(query)}`, settings, signal).then(body => body.patients);
-export const getPatient = (settings: OidcSettings, patientId: string, signal?: AbortSignal) => request<PatientRecord>(`/api/patients/${enc(patientId)}`, settings, signal);
+export const getPatient = (settings: OidcSettings, patientId: string, signal?: AbortSignal, { includeJuncturaPatientId = false } = {}) =>
+  request<PatientRecord>(`/api/patients/${enc(patientId)}${includeJuncturaPatientId ? "?include=juncturaPatientId" : ""}`, settings, signal);
 export const getOverview = (settings: OidcSettings, signal?: AbortSignal) => request<Overview>("/api/overview", settings, signal);
 export const getVaccinations = (settings: OidcSettings, signal?: AbortSignal) => request<{ today: string; due: DueItem[] }>("/api/vaccinations", settings, signal);
 export const getReferrals = (settings: OidcSettings, signal?: AbortSignal) => request<{ referrals: ReferralRow[] }>("/api/referrals", settings, signal).then(body => body.referrals);

@@ -12,7 +12,7 @@ import type { PublicConfig } from "./types";
 /** A plain page to print or save as PDF: no menus, black on white. */
 export function ReferralSlip({ patientId, referralId, provenance }: { patientId: string; referralId: string; provenance?: PublicConfig["provenance"] }) {
   const { settings, facility } = useSession();
-  const { state, reload } = useRemote(signal => getPatient(settings, patientId, signal), [settings, patientId]);
+  const { state, reload } = useRemote(signal => getPatient(settings, patientId, signal, { includeJuncturaPatientId: true }), [settings, patientId]);
   if (state.status === "loading") return <div className="mx-auto max-w-3xl p-8"><Skeleton lines={6} /></div>;
   if (state.status === "error") return <div className="mx-auto max-w-xl p-8"><ErrorState onRetry={reload}>Không tải được phiếu. Thử lại sau.</ErrorState></div>;
   const record = state.data;
