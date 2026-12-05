@@ -184,7 +184,7 @@ export function createApp({ config, data, verifier, summarizer }) {
         return [200, { kind: "template", lines }];
       }
       if ((match = /^\/api\/patients\/([A-Za-z0-9-]{1,32})$/.exec(path))) {
-        const patient = await data.get(match[1]);
+        const patient = await data.get(match[1], { includeJuncturaPatientId: can(user.role, "refer") });
         if (!patient) throw new DomainError("patient-not-found", 404);
         if (config.provenance) {
           const { patients, referrals } = await data.reportSource();

@@ -9,6 +9,7 @@ All notable changes to Junctura Clinic are recorded here. The format follows
 
 ## Unreleased
 
+- Show both copyable Hospital lookup codes on referral slips for authorized staff and offer account switching on access errors.
 - Show copyable phone numbers on overdue vaccination reminders for staff with patient record access.
 - Finish or discard called tickets from reception.
 - Show exam notes, vaccine lot numbers, and phone numbers on records and support searching by phone or insurance number.

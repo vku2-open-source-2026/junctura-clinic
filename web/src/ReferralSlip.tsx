@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
-import { Button, ErrorState, ProvenanceLink, Skeleton } from "@junctura/health-ui";
+import { Button, ErrorState, IdChip, ProvenanceLink, Skeleton } from "@junctura/health-ui";
 import { ArrowLeft, Printer } from "lucide-react";
 import { getPatient } from "./api";
 import { allergyView } from "./domain";
@@ -36,6 +36,14 @@ export function ReferralSlip({ patientId, referralId, provenance }: { patientId:
           {referral.status === "cancelled" && <p className="text-xl font-bold text-danger print:text-black">ĐÃ HỦY</p>}
           <p className="text-sm text-muted">Mã phiếu <span className="font-mono">{referral.referralId}</span> · Ngày lập {formatDate(referral.issuedAt)}</p>
         </header>
+        <section aria-label="Mã tra cứu tại Hospital" className="space-y-2 rounded-lg border border-line p-3 print:hidden">
+          <h2 className="text-sm font-semibold">Mã tra cứu tại Hospital</h2>
+          <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <div><p className="text-muted">Mã định danh Junctura của người bệnh</p>
+              {record.juncturaPatientId ? <IdChip value={record.juncturaPatientId} label="mã định danh Junctura" /> : <p>Đề nghị người bệnh cung cấp mã định danh Junctura.</p>}</div>
+            <div><p className="text-muted">Mã phiếu chuyển tuyến</p><IdChip value={referral.referralId} label="mã phiếu" /></div>
+          </div>
+        </section>
         <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
           <div><dt className="text-muted">Người bệnh</dt><dd className="font-medium">{record.patientName}</dd></div>
           <div><dt className="text-muted">Mã hồ sơ</dt><dd className="font-mono">{record.patientId}</dd></div>

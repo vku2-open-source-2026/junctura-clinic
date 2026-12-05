@@ -38,7 +38,10 @@ test("configured provenance publishes the console and uses Core IDs on authentic
   } });
   const client = createFakeCore();
   const data = await buildClinicData({ client, ...fixture });
-  const handle = createApp({ config, data, verifier: async () => ({ preferred_username: "ysi.tramyte" }) });
+  data.staff.set("letan.demo", { username: "letan.demo", role: "clinic-reception" });
+  const handle = createApp({ config, data, verifier: async token => ({
+    preferred_username: token === "reception" ? "letan.demo" : "ysi.tramyte",
+  }) });
   const request = async (url, authorization) => {
     const response = {};
     await handle({ url, method: "GET", headers: { authorization } }, {
@@ -54,7 +57,11 @@ test("configured provenance publishes the console and uses Core IDs on authentic
   const patient = client.records("clinic_patients").find(row => row.data.patient_id === "P0001");
   const referral = client.records("clinic_referrals").find(row => row.data.referral_id === "CT-1");
   assert.equal(record.body.coreId, patient.id);
+  assert.equal(record.body.juncturaPatientId, patient.data.subject);
   assert.equal(record.body.referrals[0].coreId, referral.id);
+  const reception = await request("/api/patients/P0001", "Bearer reception");
+  assert.equal(reception.status, 200);
+  assert.equal(Object.hasOwn(reception.body, "juncturaPatientId"), false);
 });
 
 test("patient data requires a valid token", async () => {

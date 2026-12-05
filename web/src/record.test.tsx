@@ -52,12 +52,15 @@ describe("record provenance", () => {
   });
 
   it("links the referral slip to its own Core record", async () => {
-    mocked.getPatient.mockResolvedValue({ ...base, coreId, referrals: [{
+    mocked.getPatient.mockResolvedValue({ ...base, coreId, juncturaPatientId: "4b41249e-a976-46f2-8286-6175e6193643", referrals: [{
       coreId: referralCoreId, referralId: "CT-1", issuedAt: "2026-11-01", toFacility: "Bệnh viện", reason: "Cần theo dõi", urgency: "routine", status: "issued",
     }] });
     wrap(<ReferralSlip patientId="P0001" referralId="CT-1" provenance={provenance} />);
     const link = await screen.findByRole("link", { name: `Xem nguồn gốc của ${referralCoreId}` });
     expect(link.getAttribute("href")).toBe(`https://console.example.test/#/lineage?ownerAppId=${provenance.ownerAppId}&collection=clinic_referrals&id=${referralCoreId}`);
+    const codes = within(screen.getByRole("region", { name: "Mã tra cứu tại Hospital" }));
+    expect(codes.getByText("4b41249e-a976-46f2-8286-6175e6193643")).toBeTruthy();
+    expect(codes.getByText("CT-1")).toBeTruthy();
   });
 
   it.each([

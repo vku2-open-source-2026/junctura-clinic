@@ -28,7 +28,7 @@ import type { Me, Permission, PublicConfig, Station, StationSettings } from "./t
 
 type State =
   | { kind: "loading" }
-  | { kind: "signed-out"; message?: string }
+  | { kind: "signed-out"; message?: string; loginFailed?: boolean }
   | { kind: "forbidden" }
   | { kind: "ready"; me: Me; station: StationSettings; stations: Station[] }
   | { kind: "error" };
@@ -90,8 +90,10 @@ function StaffApp() {
           try {
             signedIn = (await completeLogin(oidc, location.search)) !== null;
           } catch {
+            if (cancelled) return;
+            clearSession();
             history.replaceState(null, "", "/");
-            return setState({ kind: "signed-out", message: "Đăng nhập không thành công. Hãy thử lại." });
+            return setState({ kind: "signed-out", message: "Đăng nhập không thành công. Hãy thử lại.", loginFailed: true });
           }
           history.replaceState(null, "", "/");
         }
@@ -118,13 +120,13 @@ function StaffApp() {
   if (state.kind === "loading") return <div className="mx-auto max-w-3xl p-8"><Skeleton lines={4} /></div>;
   if (state.kind === "error") return <div className="mx-auto max-w-xl p-8"><ErrorState onRetry={() => location.reload()}>Không kết nối được máy chủ Clinic hoặc Junctura. Thử lại sau.</ErrorState></div>;
   if (state.kind === "forbidden") {
-    return <div className="mx-auto max-w-xl space-y-4 p-8"><PermissionState>Tài khoản này không thuộc nhân viên trạm y tế nên không xem được hồ sơ.</PermissionState><Button variant="secondary" onClick={signOut}>Đăng xuất</Button></div>;
+    return <div className="mx-auto max-w-xl space-y-4 p-8"><PermissionState>Tài khoản này không thuộc nhân viên trạm y tế nên không xem được hồ sơ.</PermissionState><Button variant="secondary" onClick={signOut}>Đổi tài khoản</Button></div>;
   }
   if (state.kind === "signed-out") {
     const signIn = () => settings && startLogin(settings);
     if (state.message) {
       return <SignInPage signInLabel="Đăng nhập" product="Clinic" subtitle="Đăng nhập bằng tài khoản Junctura của trạm y tế." onSignIn={signIn} onBack={() => { setState({ kind: "signed-out" }); navigate("/"); }} message={state.message}
-        note={config ? `${config.facility}. Mật khẩu chỉ nhập trên trang của Junctura.` : undefined} />;
+        note={state.loginFailed ? <Button variant="secondary" onClick={signOut}>Đổi tài khoản</Button> : config ? `${config.facility}. Mật khẩu chỉ nhập trên trang của Junctura.` : undefined} />;
     }
     return <Landing facility={config?.facility} onSignIn={signIn} />;
   }
