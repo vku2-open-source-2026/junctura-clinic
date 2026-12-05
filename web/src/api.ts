@@ -69,6 +69,7 @@ export const publicBoard = (station: string) => request<Board>(`/api/public/boar
 export const takeTicket = (body: { patientName: string; birthYear: string; reason?: string; stationId?: string }) => request<SelfTicket>("/api/public/ticket", undefined, undefined, { method: "POST", body });
 
 export const createPatient = (settings: OidcSettings, body: unknown) => send<PatientRecord>(settings, "POST", "/api/patients", body);
+export const updatePatient = (settings: OidcSettings, patientId: string, body: unknown) => send<PatientRecord>(settings, "PUT", `/api/patients/${enc(patientId)}`, body);
 export const enqueue = (settings: OidcSettings, body: unknown) => send<QueueEntry>(settings, "POST", "/api/queue", body);
 export const moveQueue = (settings: OidcSettings, id: number, action: "call" | "done" | "cancel") => send<QueueEntry>(settings, "POST", `/api/queue/${id}/${action}`);
 export const saveAllergies = (settings: OidcSettings, patientId: string, body: unknown) => send<PatientRecord>(settings, "PUT", `/api/patients/${enc(patientId)}/allergies`, body);

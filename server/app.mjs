@@ -85,12 +85,21 @@ export function createApp({ config, data, verifier, summarizer }) {
   const today = () => data.today;
   const future = (label, required = false) => date(label, { max: today(), required });
 
-  const patientRules = {
+  const demographicRules = {
     patientName: text("Họ tên", { min: 2, max: 80 }),
     birthYear: v => integer("Năm sinh", 1900, Number(today().slice(0, 4)))(v),
     sex: oneOf("giới tính", ["male", "female"]),
     ward: text("Xã/phường", { min: 1, max: 60 }),
-    phone: v => text("Số điện thoại", { min: 8, max: 15, required: false })(typeof v === "string" ? v.replace(/[\s.-]/g, "") : v),
+    phone: value => {
+      if (value === undefined || value === null || value === "") return undefined;
+      if (typeof value !== "string" || /[^0-9+ -]/.test(value) || !/^\+?\d{8,15}$/.test(value.replace(/[ -]/g, ""))) {
+        throw new RangeError("Nhập số điện thoại có từ 8 đến 15 chữ số. Có thể dùng dấu + ở đầu, khoảng trắng và dấu gạch ngang.");
+      }
+      return value.replace(/[ -]/g, "");
+    },
+  };
+  const patientRules = {
+    ...demographicRules,
     insuranceNo: pattern("Mã thẻ BHYT", /^[A-Z]{2}\d{13}$/, "2 chữ cái và 13 chữ số, ví dụ DN4797912345678", { normalize: value => value.replace(/\s+/g, "").toUpperCase() }),
     confirmDuplicate: bool,
   };
@@ -196,6 +205,11 @@ export function createApp({ config, data, verifier, summarizer }) {
       need(user, "register");
       const input = check(body, patientRules);
       return [201, await data.createPatient(input, user)];
+    }
+    if ((match = /^\/api\/patients\/([A-Za-z0-9-]{1,32})$/.exec(path)) && method === "PUT") {
+      need(user, "register");
+      const input = check(body, { ...demographicRules, confirmDuplicate: bool });
+      return [200, await data.updatePatient(match[1], input, user)];
     }
     if (path === "/api/queue") {
       need(user, "queue");

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
-import { Badge, SelectField, type QueueItem, type Tone } from "@junctura/health-ui";
-import type { ReactNode } from "react";
+import { Badge, ConfirmDialog, SelectField, type QueueItem, type Tone } from "@junctura/health-ui";
+import { useState, type ReactNode } from "react";
 import type { HistoryEvent } from "./domain";
 import { ageOf, formatDate, formatDateTime, sexLabel, urgencyLabel } from "./format";
 import { Link } from "./router";
@@ -53,13 +53,22 @@ export const REFERRAL_STATUS: Record<ReferralStatus, { label: string; tone: Tone
 /** Where a referral stands: the staff-set status, and whether the receiving side has read it through Junctura. */
 export function ReferralProgress({ referral, onStatus }: { referral: Referral; onStatus?: (status: ReferralStatus) => void }) {
   const info = REFERRAL_STATUS[referral.status] ?? REFERRAL_STATUS.issued;
+  const [confirming, setConfirming] = useState(false);
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <Badge tone={info.tone}>{info.label}</Badge>
       <span className="text-muted">{referral.viewCount ? `Bệnh viện đã xem qua Junctura ${referral.viewCount} lần, gần nhất ${formatDateTime(referral.viewedAt ?? "")}` : "Bệnh viện chưa xem qua Junctura"}</span>
       {onStatus && (
-        <span className="w-48"><SelectField label="Đổi trạng thái" value={referral.status} onChange={event => onStatus(event.target.value as ReferralStatus)}
-          options={(Object.keys(REFERRAL_STATUS) as ReferralStatus[]).map(value => ({ value, label: REFERRAL_STATUS[value].label }))} /></span>
+        <>
+          <span className="w-48"><SelectField label="Đổi trạng thái" value={referral.status} onChange={event => {
+            const status = event.target.value as ReferralStatus;
+            if (status === "cancelled") setConfirming(true);
+            else onStatus(status);
+          }} options={(Object.keys(REFERRAL_STATUS) as ReferralStatus[]).map(value => ({ value, label: REFERRAL_STATUS[value].label }))} /></span>
+          {confirming && <ConfirmDialog open title={`Hủy phiếu ${referral.referralId}?`} description="Bệnh viện sẽ không thể tiếp nhận phiếu này qua Junctura."
+            danger confirmLabel="Hủy phiếu" cancelLabel="Giữ phiếu" onCancel={() => setConfirming(false)}
+            onConfirm={() => { setConfirming(false); onStatus("cancelled"); }} />}
+        </>
       )}
     </div>
   );

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
-import { Button, EmptyState, PageHeader, QueueList, Section, StatStrip, TextAreaField, TextField, WorkspaceLayout, useToast } from "@junctura/health-ui";
+import { Button, ConfirmDialog, EmptyState, PageHeader, QueueList, Section, StatStrip, TextAreaField, TextField, WorkspaceLayout, useToast } from "@junctura/health-ui";
 import { Clock, DoorOpen, QrCode, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ApiError, enqueue, getQueue, listPatients, moveQueue } from "./api";
@@ -60,7 +60,7 @@ function AddToQueue({ picked, onPicked, onAdded }: { picked: PatientSummary | nu
         </div>
       ) : (
         <>
-          <TextField label="Tìm người bệnh" hint="Gõ ít nhất 2 chữ của họ tên hoặc mã hồ sơ" value={query} onChange={event => setQuery(event.target.value)} autoComplete="off" />
+          <TextField label="Tìm người bệnh" hint="Nhập ít nhất 2 ký tự của họ tên, mã hồ sơ, số điện thoại hoặc mã thẻ BHYT" value={query} onChange={event => setQuery(event.target.value)} autoComplete="off" />
           {query.trim().length >= 2 && (
             <ul aria-label="Kết quả tìm" className="divide-y divide-line rounded-lg border border-line bg-surface">
               {results.map(row => (
@@ -90,6 +90,7 @@ export function Reception() {
   const { state, reload, refresh } = useRemote(signal => getQueue(settings, stationId, signal), [settings, stationId]);
   const [picked, setPicked] = useState<PatientSummary | null>(null);
   const [creating, setCreating] = useState(false);
+  const [discarding, setDiscarding] = useState<QueueEntry | null>(null);
 
   // The line is shared by everyone at the station, so it refreshes on its own.
   useEffect(() => {
@@ -97,11 +98,14 @@ export function Reception() {
     return () => clearInterval(timer);
   }, [refresh]);
 
-  const act = async (entry: QueueEntry, action: "call" | "cancel") => {
+  const act = async (entry: QueueEntry, action: "call" | "done" | "cancel") => {
     try {
       await moveQueue(settings, entry.id, action);
       if (action === "call") navigate(`/patients/${encodeURIComponent(entry.patientId)}?queue=${entry.id}`);
-      else { notify(`Đã hủy số ${entry.ticket}`, "ok"); refresh(); }
+      else {
+        notify(action === "done" ? `Đã hoàn tất số ${entry.ticket}` : `Đã hủy số ${entry.ticket}`, "ok");
+        refresh();
+      }
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 401) return expire();
       notify(failure instanceof ApiError && failure.status === 409 ? "Số này đã được xử lý ở máy khác. Đã tải lại hàng chờ." : "Chưa thực hiện được. Hãy thử lại.", "danger");
@@ -127,12 +131,15 @@ export function Reception() {
               <StatStrip items={[
                 { label: "Đang chờ", value: waiting.length, icon: <Clock aria-hidden className="size-4" />, hint: "Chưa được gọi", tone: waiting.length > 5 ? "warn" : "neutral" },
                 { label: "Đang khám", value: called.length, icon: <DoorOpen aria-hidden className="size-4" />, hint: "Đã gọi vào" },
-                { label: "Đã khám hôm nay", value: done.length, hint: "Đã lưu lượt khám", tone: "ok" },
+                { label: "Đã khám hôm nay", value: done.length, hint: "Đã hoàn tất lượt", tone: "ok" },
               ]} />
               <WorkspaceLayout asideLabel="Thêm vào hàng chờ"
                 aside={<Section title="Thêm vào hàng chờ" description="Tìm người đã có hồ sơ, hoặc tạo hồ sơ mới."><AddToQueue picked={picked} onPicked={setPicked} onAdded={refresh} /></Section>}>
                 <Section title="Đang khám" count={called.length}>
-                  <QueueList label="Đang khám" items={called.map(entry => toQueueItem(entry))} onOpen={item => open(called.find(entry => String(entry.id) === item.id)!)} openLabel="Mở hồ sơ" empty={<p className="text-sm text-muted">Chưa ai trong phòng khám.</p>} />
+                  <QueueList label="Đang khám" items={called.map(entry => toQueueItem(entry, <>
+                    {can("exam") && <Button variant="secondary" aria-label={`Xong: số ${entry.ticket}`} onClick={() => void act(entry, "done")}>Xong</Button>}
+                    {can("queue") && <Button variant="ghost" aria-label={`Bỏ lượt: số ${entry.ticket}`} onClick={() => setDiscarding(entry)}>Bỏ lượt</Button>}
+                  </>))} onOpen={item => open(called.find(entry => String(entry.id) === item.id)!)} openLabel="Mở hồ sơ" empty="Chưa ai trong phòng khám." />
                 </Section>
                 <Section title="Đang chờ" count={waiting.length}>
                   {waiting.length === 0 && called.length === 0 && done.length === 0 ? (
@@ -140,7 +147,7 @@ export function Reception() {
                   ) : (
                     <QueueList label="Đang chờ" items={waiting.map(entry => toQueueItem(entry, can("queue") ? <Button variant="ghost" onClick={() => void act(entry, "cancel")}>Hủy lượt</Button> : null))}
                       onCall={can("queue") ? item => void act(waiting.find(entry => String(entry.id) === item.id)!, "call") : undefined} callLabel="Gọi khám"
-                      onOpen={item => open(waiting.find(entry => String(entry.id) === item.id)!)} openLabel="Xem hồ sơ" warnAfter={30} empty={<p className="text-sm text-muted">Không còn ai đang chờ.</p>} />
+                      onOpen={item => open(waiting.find(entry => String(entry.id) === item.id)!)} openLabel="Xem hồ sơ" warnAfter={30} empty="Không còn ai đang chờ." />
                   )}
                 </Section>
               </WorkspaceLayout>
@@ -148,6 +155,9 @@ export function Reception() {
           );
         }}
       </Remote>
+      {discarding && <ConfirmDialog open title={`Bỏ lượt số ${discarding.ticket}?`} description="Số này sẽ được gỡ khỏi bảng gọi khám."
+        danger confirmLabel="Bỏ lượt" cancelLabel="Giữ lượt" onCancel={() => setDiscarding(null)}
+        onConfirm={() => { setDiscarding(null); void act(discarding, "cancel"); }} />}
       <NewPatientDialog withQueue open={creating} onClose={() => setCreating(false)} onCreated={() => refresh()} />
     </div>
   );

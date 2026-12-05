@@ -33,6 +33,7 @@ export function ReferralSlip({ patientId, referralId, provenance }: { patientId:
         <header className="space-y-1 border-b border-line pb-4 text-center">
           <p className="text-sm uppercase tracking-wide text-muted">{facility}</p>
           <h1 className="text-2xl font-semibold">Phiếu chuyển tuyến</h1>
+          {referral.status === "cancelled" && <p className="text-xl font-bold text-danger print:text-black">ĐÃ HỦY</p>}
           <p className="text-sm text-muted">Mã phiếu <span className="font-mono">{referral.referralId}</span> · Ngày lập {formatDate(referral.issuedAt)}</p>
         </header>
         <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
