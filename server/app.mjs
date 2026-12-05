@@ -134,7 +134,7 @@ export function createApp({ config, data, verifier, summarizer }) {
       need(user, "read");
       if (path === "/api/patients") return [200, { patients: await data.list(url.searchParams.get("q") ?? "") }];
       if (path === "/api/overview") return [200, await data.overview()];
-      if (path === "/api/vaccinations") return [200, { today: data.today, due: await data.vaccinesDue() }];
+      if (path === "/api/vaccinations") return [200, { today: data.today, due: await data.vaccinesDue({ includePhone: true }) }];
       if (path === "/api/referrals") return [200, { referrals: await data.referrals() }];
       if (path === "/api/queue") return [200, { today: data.today, queue: await data.queueToday(url.searchParams.get("station") || undefined) }];
       if (path === "/api/stations") return [200, { stations: await data.stations() }];

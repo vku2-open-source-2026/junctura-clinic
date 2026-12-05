@@ -263,8 +263,14 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
     ).map(patient => summary(state, patient));
   };
 
-  const vaccinesDueFrom = state => allPatients(state)
-    .flatMap(patient => dosesDue(vaccinationsOf(state, patient.patient_id), clock()).map(item => ({ ...nameOf(patient), birthYear: patient.birth_year, ...item })))
+  const vaccinesDueFrom = (state, { includePhone = false } = {}) => allPatients(state)
+    .flatMap(patient => {
+      const phone = includePhone ? patient.phone?.trim() : undefined;
+      return dosesDue(vaccinationsOf(state, patient.patient_id), clock()).map(item => ({
+        ...nameOf(patient), birthYear: patient.birth_year, ...item,
+        ...(item.state === "overdue" && phone && { phone }),
+      }));
+    })
     .sort((a, b) => a.due.localeCompare(b.due) || a.patientName.localeCompare(b.patientName, "vi"));
   const referralsFrom = state => {
     const views = referralViews(state);
@@ -655,7 +661,7 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
     get today() { return clock(); },
     async list(query = "") { return listFrom(await readState(client), query); },
     async get(patientId) { return getFrom(await readState(client), patientId); },
-    async vaccinesDue() { return vaccinesDueFrom(await readState(client)); },
+    async vaccinesDue(options) { return vaccinesDueFrom(await readState(client), options); },
     async referrals() { return referralsFrom(await readState(client)); },
     async overview() { return overviewFrom(await readState(client)); },
     async queueToday(stationId) { return queueTodayFrom(await readState(client), stationId); },

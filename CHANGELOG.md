@@ -9,6 +9,7 @@ All notable changes to Junctura Clinic are recorded here. The format follows
 
 ## Unreleased
 
+- Show copyable phone numbers on overdue vaccination reminders for staff with patient record access.
 - Finish or discard called tickets from reception.
 - Show exam notes, vaccine lot numbers, and phone numbers on records and support searching by phone or insurance number.
 - Edit patient demographics from the record and audit changes.

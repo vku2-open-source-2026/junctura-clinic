@@ -12,7 +12,7 @@ import { createFakeCore, fixture, ISSUER, TODAY } from "./helpers.mjs";
 
 async function request(handler, method, url, body, user = "ysi.tramyte") {
   const req = Object.assign(Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]), {
-    method, url, headers: { "content-type": "application/json", authorization: `Bearer ${user}` },
+    method, url, headers: { "content-type": "application/json", ...(user && { authorization: `Bearer ${user}` }) },
   });
   let status, result;
   await handler(req, { writeHead: code => { status = code; }, end: payload => { result = JSON.parse(payload); } });
@@ -54,6 +54,45 @@ test("patient search finds phone and insurance numbers without returning them in
   }
   for (const query of ["++", "foo 912345", "dn4797999999999"]) {
     assert.deepEqual((await call("GET", `/api/patients?q=${encodeURIComponent(query)}`)).body.patients, []);
+  }
+});
+
+test("only readers of patient records receive phone numbers for overdue vaccination reminders", async () => {
+  const { call, client, data } = await setup();
+  const path = "/api/vaccinations";
+  const patient = client.records(COLLECTIONS.patients).find(row => row.data.patient_id === "P0002").data;
+  const phone = "0901234567";
+  const baseline = await call("GET", path);
+  assert.equal(baseline.status, 200);
+  assert.deepEqual(baseline.body.due.map(row => [row.patientId, row.state]), [["P0002", "overdue"], ["P0002", "soon"]]);
+  assert.ok(baseline.body.due.every(row => !Object.hasOwn(row, "phone")));
+
+  patient.phone = phone;
+  const [overdue, soon] = baseline.body.due;
+  const expected = { ...baseline.body, due: [{ ...overdue, phone }, soon] };
+  for (const user of ["ysi.tramyte", "letan.tram"]) {
+    assert.deepEqual(await call("GET", path, undefined, user), { status: 200, body: expected });
+  }
+  for (const [user, status] of [[null, 401], ["bacsi.benhvien", 403], ["khach.tram", 403]]) {
+    const denied = await call("GET", path, undefined, user);
+    assert.equal(denied.status, status);
+    assert.ok(!JSON.stringify(denied.body).includes(phone));
+  }
+  assert.deepEqual(await data.vaccinesDue(), baseline.body.due);
+
+  const capability = createCapabilityHandler({
+    data, junctura: { redeemTicket: async () => ({ active: true, context: { purpose: "treatment", dataSubject: "s-2" } }) },
+  });
+  for (const slug of ["vaccination-history", "pre-visit-summary"]) {
+    const shared = await request(capability, "POST", `/capabilities/${slug}`, { invocationId: "call-1", input: {} });
+    assert.equal(shared.status, 200);
+    assert.deepEqual(validateValue(getContract(slug).outputSchema, shared.body.output), []);
+    assert.ok(!JSON.stringify(shared.body).includes(phone));
+  }
+
+  for (const missing of ["", "   "]) {
+    patient.phone = missing;
+    assert.deepEqual(await call("GET", path), baseline);
   }
 });
 
