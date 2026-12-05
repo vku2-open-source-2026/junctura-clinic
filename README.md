@@ -195,7 +195,7 @@ Số lần và thời điểm bệnh viện xem phiếu lấy từ nhật ký c�
 
 ## Bắt đầu theo vai
 
-Y sĩ dùng Clinic để mở hồ sơ người bệnh, tiếp đón, khám và lập phiếu chuyển tuyến. Mở hồ sơ người bệnh rồi vào **Chuyển tuyến** để lập phiếu. Chép cả mã người bệnh và mã phiếu từ phiếu chuyển tuyến sang Hospital.
+Y sĩ dùng Clinic để mở hồ sơ người bệnh, tiếp đón, khám và lập phiếu chuyển tuyến. Từ mục **Người bệnh**, mở hồ sơ rồi bấm **Lập phiếu chuyển tuyến**. Chép cả mã người bệnh và mã phiếu từ phiếu chuyển tuyến sang Hospital.
 
 Hospital tra phiếu qua năng lực `referral-summary` của DX-OS. Quy trình bốn vai của Workspace bắt đầu bằng hồ sơ mở trực tiếp trong Workspace.
 
