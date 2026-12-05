@@ -9,6 +9,7 @@ RUN npm ci --omit=dev
 COPY web/package.json web/package-lock.json web/
 RUN npm --prefix web ci
 COPY web web
+COPY scripts/copy-font-notices.mjs scripts/
 RUN npm run build
 
 # Stage 2: a small runtime image with the server, its production libraries and the built interface.
@@ -22,6 +23,7 @@ COPY --from=build /app/node_modules node_modules
 COPY package.json ./
 COPY server server
 COPY --from=build /app/web/dist web/dist
+COPY LICENSE NOTICE ./
 USER node
 EXPOSE 5181
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
