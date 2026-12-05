@@ -55,3 +55,13 @@ jobs:
         run: npm run web:test
       - name: Build the web UI
         run: npm run build
+      - name: Verify browser licenses in the runtime image
+        run: |
+          docker build -t junctura-portal-ci .
+          docker run --rm --entrypoint sh junctura-portal-ci -ec '
+            cd /app/web/dist/notices
+            grep -Fq "=== react " THIRD-PARTY-NOTICES.txt
+            grep -Fq "Permission is hereby granted, free of charge" THIRD-PARTY-NOTICES.txt
+            for family in inter jetbrains-mono; do
+              grep -Fq "SIL OPEN FONT LICENSE" "fontsource-variable__$family/LICENSE"
+            done'

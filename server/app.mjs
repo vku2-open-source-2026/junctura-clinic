@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { extname, join, normalize, sep } from "node:path";
-import { searchCatalog } from "./catalog.mjs";
+import { createCatalogSearch } from "./catalog.mjs";
 import { DomainError } from "./data.mjs";
 import { AuthError } from "./jwt.mjs";
 import { REPORT_KINDS, buildReport, reportCsv } from "./reports.mjs";
@@ -49,6 +49,7 @@ const needReason = input => {
  */
 export function createApp({ config, data, verifier, summarizer }) {
   const base = securityHeaders(config);
+  const searchCatalog = createCatalogSearch(config.healthDir);
 
   const send = (res, status, body, headers = {}) => {
     const payload = body === undefined ? "" : typeof body === "string" ? body : JSON.stringify(body);

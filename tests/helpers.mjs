@@ -156,9 +156,9 @@ export function createFakeCore({ pageSize = 100 } = {}) {
 }
 
 /** Starts the real app on an ephemeral port with a fake identity provider key set. */
-export async function startApp({ staticDir = "/nonexistent", summarizer, client = createFakeCore(), today = TODAY, clinic = fixture.clinic, accounts = fixture.accounts } = {}) {
+export async function startApp({ staticDir = "/nonexistent", healthDir, summarizer, client = createFakeCore(), today = TODAY, clinic = fixture.clinic, accounts = fixture.accounts } = {}) {
   const signer = makeSigner();
-  const config = { issuer: ISSUER, webClientId: CLIENT, staticDir };
+  const config = { issuer: ISSUER, webClientId: CLIENT, staticDir, healthDir };
   const verifier = createVerifier({ issuer: ISSUER, clientId: CLIENT, getJson: async () => ({ keys: [signer.jwk] }) });
   const data = await buildClinicData({ client, clinic, accounts, today });
   const server = createServer(createApp({ config, data, verifier, summarizer }));

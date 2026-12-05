@@ -20,7 +20,7 @@
     "start": "node server/main.mjs",
     "dev": "npm --prefix web run dev",
     "dev:server": "node server/main.mjs --port 5191",
-    "build": "npm --prefix web run build && node scripts/copy-font-notices.mjs",
+    "build": "npm --prefix web run build",
     "web:install": "npm --prefix web ci",
     "web:test": "npm --prefix web test",
     "check": "node scripts/check.mjs",

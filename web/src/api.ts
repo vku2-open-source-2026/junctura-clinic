@@ -47,7 +47,7 @@ export const getAudit = (settings: OidcSettings, signal?: AbortSignal) => reques
 export const getSettings = (settings: OidcSettings) => request<StationSettings>("/api/settings", settings);
 export const getSummary = (settings: OidcSettings, patientId: string) => request<{ kind: "template" | "ai"; lines: string[]; notice?: string }>(`/api/patients/${enc(patientId)}/summary`, settings);
 export const getStations = (settings: OidcSettings) => request<{ stations: Station[] }>("/api/stations", settings).then(body => body.stations);
-export const searchCatalog = (settings: OidcSettings, kind: "icd10" | "medicines", query: string) => request<{ items: CatalogItem[] }>(`/api/catalog/${kind}?q=${enc(query)}`, settings).then(body => body.items);
+export const searchCatalog = (settings: OidcSettings, kind: "diagnoses" | "medicines", query: string) => request<{ items: CatalogItem[] }>(`/api/catalog/${kind}?q=${enc(query)}`, settings).then(body => body.items);
 export const getReport = (settings: OidcSettings, from: string, to: string, signal?: AbortSignal) => request<Report>(`/api/reports?from=${enc(from)}&to=${enc(to)}`, settings, signal);
 
 /** The CSV of one report table, fetched with the staff token and handed to the browser as a file download. */

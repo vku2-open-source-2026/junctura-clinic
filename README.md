@@ -52,7 +52,7 @@ Trạm y tế xã là nơi người dân gặp nhân viên y tế đầu tiên, 
 
 **Khám, tiêm chủng, chuyển tuyến**
 - Hồ sơ tìm không cần gõ dấu, lọc theo nhóm (có dị ứng, cao tuổi, trẻ nhỏ); thanh dị ứng luôn ở đầu hồ sơ.
-- Khám: lý do, sinh hiệu, chẩn đoán, đơn thuốc, dặn dò; gợi ý mã ICD-10 và tên thuốc (danh sách ngắn phục vụ demo, **không** phải tài liệu tra cứu thuốc).
+- Khám: lý do, sinh hiệu, chẩn đoán, đơn thuốc, dặn dò; gợi ý từ danh mục chẩn đoán mẫu của Health và danh sách thuốc mẫu, có thể nhập tay.
 - Thuốc trùng nhóm với dị ứng đã ghi nhận bị chặn, chỉ vượt được khi nhập lý do.
 - Tiêm chủng: tự tính số mũi, chặn tiêm trùng hoặc đủ mũi, danh sách nhắc tiêm toàn trạm.
 - Chuyển tuyến: lập phiếu, xem, in; theo dõi trạng thái và biết **bệnh viện đã xem phiếu qua Junctura chưa, mấy lần, lúc nào**.
@@ -252,7 +252,7 @@ Máy chủ đọc kết nối từ `.junctura/demo/junctura-clinic.env` do `demo
 
 | Biến | Ý nghĩa | Mặc định |
 | --- | --- | --- |
-| `JUNCTURA_HEALTH_DIR` | Vị trí repo junctura-health (file thông tin demo và dữ liệu mẫu cho `npm run seed`) | `../junctura-health` |
+| `JUNCTURA_HEALTH_DIR` | Vị trí repo junctura-health (thông tin demo, danh mục chẩn đoán mẫu và dữ liệu cho `npm run seed`) | `../junctura-health` |
 | `JUNCTURA_URL`, `JUNCTURA_APP_CLIENT_ID`, `JUNCTURA_APP_CLIENT_SECRET` | Địa chỉ Junctura DX-OS và thông tin ứng dụng backend để đọc/ghi `/v2/data` (và gọi năng lực) | đọc từ file thông tin demo |
 | `PORT`, `HOST` | Địa chỉ lắng nghe của giao diện và API | `5181`, `127.0.0.1` |
 | `JUNCTURA_ISSUER_INTERNAL` | Địa chỉ dùng để lấy khóa xác thực khi địa chỉ công khai của Junctura không truy cập được từ nơi chạy Clinic (ví dụ trong container). Token vẫn được kiểm tra theo địa chỉ công khai | bằng `JUNCTURA_ISSUER` |
@@ -327,7 +327,7 @@ Thư viện bên thứ ba được khai trong `package.json` và `package-lock.j
 
 ```text
 server/         API, kho Core, phân quyền, năng lực, báo cáo, tóm tắt, danh mục
-server/catalog/ danh mục ICD-10 và thuốc (JSON)
+server/catalog/ danh mục thuốc mẫu (JSON)
 web/            giao diện React (web/src)
 tests/          kiểm thử máy chủ (client Core giả)
 scripts/        kiểm tra cú pháp/REUSE/lưu trữ và nạp dữ liệu mẫu qua API Core
@@ -353,7 +353,7 @@ GitHub Actions chạy các lệnh này ở mỗi Pull Request.
 - [x] Đăng nhập, hồ sơ, khám, tiêm chủng, chuyển tuyến, nhật ký.
 - [x] Cung cấp bốn năng lực qua Junctura, "Nhật ký Junctura".
 - [x] Tiếp đón: BHYT, ưu tiên tự động, lấy số bằng QR, màn hình chờ, nhiều điểm khám.
-- [x] Theo dõi chuyển tuyến, danh mục ICD-10 và thuốc, báo cáo CSV.
+- [x] Theo dõi chuyển tuyến, danh mục chẩn đoán mẫu và thuốc, báo cáo CSV.
 - [x] Khung tóm tắt AI tùy chọn (tắt mặc định).
 - [x] Đóng gói Docker cho Clinic (`compose.yaml`).
 - [ ] Chạy cả bộ năm ứng dụng bằng một lệnh `docker compose`.
