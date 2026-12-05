@@ -33,6 +33,8 @@ Phụ thuộc gián tiếp của `qrcode` (đều MIT hoặc ISC): `dijkstrajs`,
 
 **Phông chữ.** Inter và JetBrains Mono được phát hành theo [SIL Open Font License 1.1](https://openfontlicense.org/), cho phép dùng và phân phối kèm phần mềm. Phông được cài như thư viện npm và không bị sửa đổi.
 
+Bản build giữ toàn văn giấy phép OFL của hai họ phông trong `web/dist/notices/`.
+
 ## 3. Công cụ phát triển (không phân phối)
 
 Chỉ dùng khi build và kiểm thử, không nằm trong sản phẩm chạy: TypeScript, Vite, Vitest, Testing Library, jsdom, Tailwind CSS, các công cụ đi kèm và phụ thuộc của chúng (khoảng 237 gói).

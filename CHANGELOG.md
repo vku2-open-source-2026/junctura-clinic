@@ -9,6 +9,10 @@ All notable changes to Junctura Clinic are recorded here. The format follows
 
 ## Unreleased
 
+## 0.3.1
+
+- Document referral handoff and include web font notices and the runtime project license.
+
 - Show both copyable Hospital lookup codes on referral slips for authorized staff and offer account switching on access errors.
 - Show copyable phone numbers on overdue vaccination reminders for staff with patient record access.
 - Finish or discard called tickets from reception.

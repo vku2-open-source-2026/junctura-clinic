@@ -193,6 +193,14 @@ Số lần và thời điểm bệnh viện xem phiếu lấy từ nhật ký c�
 | Khám (`exam`), tiêm chủng (`vaccinate`), chuyển tuyến (`refer`) | ✅ | ✅ | |
 | Nhật ký (`audit.read`), báo cáo (`report`), cài đặt và điểm khám (`settings.write`) | ✅ | ✅ | |
 
+## Bắt đầu theo vai
+
+Y sĩ dùng Clinic để mở hồ sơ người bệnh, tiếp đón, khám và lập phiếu chuyển tuyến. Mở hồ sơ người bệnh rồi vào **Chuyển tuyến** để lập phiếu. Chép cả mã người bệnh và mã phiếu từ phiếu chuyển tuyến sang Hospital.
+
+Hospital tra phiếu qua năng lực `referral-summary` của DX-OS. Quy trình bốn vai của Workspace bắt đầu bằng hồ sơ mở trực tiếp trong Workspace.
+
+Chọn phiên bản của app trong [manifest Suite](https://github.com/vku2-open-source-2026/junctura-health/blob/main/suite.json). Tải archive mã nguồn và tệp `.sha256` từ [Releases](https://github.com/vku2-open-source-2026/junctura-clinic/releases); kiểm tra bằng `sha256sum -c` với tệp checksum trước khi giải nén. Chạy các lệnh cài và build bên dưới trong thư mục đã giải nén, rồi dùng [hướng dẫn Suite](https://github.com/vku2-open-source-2026/junctura-health/blob/main/docs/SUITE.md) để chuẩn bị Core và dữ liệu giả lập.
+
 ## Bắt đầu nhanh
 
 **Phiên bản:** Junctura Clinic **0.3.0**, cần Junctura DX-OS **0.3.0** trở lên.
