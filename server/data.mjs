@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
+import { findAllergyConflicts, fold as foldAllergen } from "./allergy-rules.mjs";
 import { DomainError } from "./errors.mjs";
 import { createRecord, deleteRecord, keyFor, listRecords, patchRecord, readRecord, registerSchema } from "./records.mjs";
 import { summarize } from "./summary.mjs";
@@ -346,15 +347,8 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
   }
 
   // ---------- allergy check ----------
-  /** Medicines that share a name with a recorded allergy; a quick safety net, not a drug-interaction database. */
   function allergyConflictsFrom(state, patientId, names) {
-    const allergies = allergiesOf(state, patientId).map(item => ({ ...item, key: fold(item.substance) })).filter(item => item.key.length >= 3);
-    const found = [];
-    for (const name of names) {
-      const key = fold(name);
-      for (const allergy of allergies) if (key.includes(allergy.key) || allergy.key.includes(key)) found.push({ medicine: name, allergen: allergy.substance, severity: allergy.severity });
-    }
-    return found;
+    return findAllergyConflicts(names.map(name => ({ name })), allergiesOf(state, patientId));
   }
   function guardAllergy(state, patientId, names, override) {
     const conflicts = allergyConflictsFrom(state, patientId, names);
@@ -379,18 +373,47 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
     return getFrom(await readState(client), patientId);
   }
 
+  const allergyWrites = new Map();
   async function setAllergies(patientId, input, by) {
+    const previous = allergyWrites.get(patientId);
+    const write = (previous ?? Promise.resolve()).catch(() => {}).then(() => writeAllergies(patientId, input, by));
+    allergyWrites.set(patientId, write);
+    try {
+      return await write;
+    } finally {
+      if (allergyWrites.get(patientId) === write) allergyWrites.delete(patientId);
+    }
+  }
+
+  async function writeAllergies(patientId, input, by) {
     const state = await readState(client);
     need(state, patientId);
-    for (const item of state.allergies.filter(allergy => allergy.patient_id === patientId)) {
+    const surplus = state.allergies.filter(item => item.patient_id === patientId);
+    const updates = [];
+    let seq = maxSeq(state.allergies);
+    let lastSeq = 0;
+    for (const { substance, severity, reaction } of input.items) {
+      const changes = { substance, severity, reaction };
+      const key = foldAllergen(substance);
+      const index = surplus.findIndex(item => foldAllergen(item.substance) === key);
+      if (index === -1) {
+        lastSeq = ++seq;
+        await createRecord(client, COLLECTIONS.allergies, { patient_id: patientId, seq: lastSeq, ...changes });
+      } else {
+        const [existing] = surplus.splice(index, 1);
+        lastSeq = existing.seq > lastSeq ? existing.seq : ++seq;
+        if (existing.seq !== lastSeq || existing.substance !== substance || existing.severity !== severity || existing.reaction !== reaction) {
+          updates.push({ existing, changes: { ...changes, seq: lastSeq } });
+        }
+      }
+    }
+    for (const { existing, changes } of updates) await patchRow(state, existing, changes);
+    await touch(state, patientId, { no_known_allergies: input.items.length === 0 && input.noKnownAllergies });
+    // Keep old allergens until every requested row has been saved.
+    for (const item of surplus) {
       const current = await readRecord(client, COLLECTIONS.allergies, item._coreId);
       await deleteRecord(client, COLLECTIONS.allergies, item._coreId, current.etag);
     }
-    let seq = maxSeq(state.allergies);
-    for (const item of input.items) {
-      await createRecord(client, COLLECTIONS.allergies, { patient_id: patientId, seq: ++seq, substance: item.substance, severity: item.severity, reaction: item.reaction });
-    }
-    await touch(state, patientId, { no_known_allergies: input.items.length === 0 && input.noKnownAllergies });
     await log(by, "allergy.update", patientId, input.items.length ? `${input.items.length} dị ứng` : input.noKnownAllergies ? "Xác nhận chưa biết dị ứng nào" : "Xóa danh sách dị ứng (về chưa ghi nhận)");
     return getFrom(await readState(client), patientId);
   }

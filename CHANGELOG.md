@@ -9,6 +9,8 @@ All notable changes to Junctura Clinic are recorded here. The format follows
 
 ## Unreleased
 
+- Preserve recorded allergies during replacement writes, use shared allergy matching, and refresh allergy warnings in prescribing and vaccination forms.
+
 ## [0.3.0] - 2026-12-04
 
 - Add provenance links to patient and referral details when the Junctura console is configured.
