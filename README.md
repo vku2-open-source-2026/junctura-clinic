@@ -46,7 +46,7 @@ Trạm y tế xã là nơi người dân gặp nhân viên y tế đầu tiên, 
 **Tiếp đón và hàng chờ**
 - Hàng chờ theo ngày, số thứ tự từ 001, ưu tiên khẩn, gọi khám, hủy lượt; có cảnh báo trùng khi tạo hồ sơ mới.
 - Trẻ dưới 6 tuổi và người từ 60 tuổi tự được xếp ưu tiên; ghi và sửa mã BHYT.
-- Người dân lấy số bằng mã QR (`/lay-so`): chỉ cấp khi họ tên và năm sinh khớp đúng một hồ sơ, và chỉ trả về số thứ tự.
+- Người dân lấy số bằng mã QR (`/lay-so`) khi họ tên và năm sinh khớp đúng một hồ sơ. API trả số thứ tự, điểm khám, trạng thái lượt, số người chờ phía trước và cho biết số này đã được cấp từ trước hay vừa được cấp. Phản hồi không chứa thông tin định danh của người bệnh.
 - Màn hình chờ (`/bang-so`) chỉ hiện số, không hiện tên.
 - Nhiều điểm khám trong một trạm, mỗi điểm có hàng chờ riêng.
 
@@ -59,13 +59,13 @@ Trạm y tế xã là nơi người dân gặp nhân viên y tế đầu tiên, 
 
 **Chia sẻ qua Junctura**
 - Cung cấp bốn năng lực theo hợp đồng dùng chung (`pre-visit-summary`, `allergy-list`, `vaccination-history`, `referral-summary`).
-- Danh sách dị ứng rỗng luôn là "chưa ghi nhận", không bao giờ là "không dị ứng" (trường `allergyState`).
-- "Nhật ký Junctura": mỗi lần ứng dụng khác xin dữ liệu — năng lực nào, mục đích, có khẩn cấp không, hồ sơ nào, đã trả lời hay bị từ chối và vì sao.
+- Khi danh sách dị ứng rỗng, trường `allergyState` phân biệt "chưa ghi nhận" (`not-recorded`) và "đã xác nhận chưa biết dị ứng nào" (`none-known`).
+- Màn hình **Lần chia sẻ dữ liệu** hiển thị thời điểm, dữ liệu được xin, mục đích (kèm dấu hiệu cấp cứu nếu có), hồ sơ và kết quả.
 
 **Quản lý**
 - Báo cáo số ca theo ngày, nhóm bệnh, phường/xã, nhóm tuổi, tiêm chủng; chỉ là số đếm, không có tên; tải CSV mở đúng tiếng Việt trong Excel.
 - Nhật ký thao tác: ai, lúc nào, làm gì, với hồ sơ nào (kể cả lượt xem), không chứa nội dung khám.
-- Tóm tắt hồ sơ theo quy tắc cố định; **tùy chọn** dùng mô hình AI (tắt mặc định, dữ liệu gửi đi đã bỏ danh tính, kết quả luôn có nhãn "cần kiểm tra lại", lỗi thì quay về bản theo mẫu).
+- Tóm tắt hồ sơ theo quy tắc cố định, **tùy chọn** dùng mô hình AI (tắt mặc định, kết quả luôn có nhãn "cần kiểm tra lại", lỗi thì quay về bản theo mẫu).
 - Giao diện dựng trên [`@junctura/health-ui`](https://www.npmjs.com/package/@junctura/health-ui): sáng/tối, cỡ chữ, tìm nhanh (`/` hoặc Ctrl+K), dùng được trên điện thoại.
 
 ## Giao diện
@@ -79,7 +79,7 @@ Trạm y tế xã là nơi người dân gặp nhân viên y tế đầu tiên, 
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/04-referral-tracking.png" alt="Theo dõi chuyển tuyến"><br><sub><b>Chuyển tuyến</b>: trạng thái và số lần bệnh viện đã xem qua Junctura</sub></td>
-    <td width="50%"><img src="docs/screenshots/06-junctura-log.png" alt="Nhật ký Junctura"><br><sub><b>Nhật ký Junctura</b>: ai xin dữ liệu gì, mục đích, kết quả</sub></td>
+    <td width="50%"><img src="docs/screenshots/06-junctura-log.png" alt="Lần chia sẻ dữ liệu (tên cũ trong ảnh là Nhật ký Junctura)"><br><sub><b>Lần chia sẻ dữ liệu</b> (tên cũ trong ảnh là Nhật ký Junctura) gồm các cột Lúc, Dữ liệu được xin, Mục đích, Hồ sơ và Kết quả.</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/05-reports.png" alt="Báo cáo"><br><sub><b>Báo cáo</b>: chỉ số đếm, tải CSV</sub></td>
@@ -87,7 +87,7 @@ Trạm y tế xã là nơi người dân gặp nhân viên y tế đầu tiên, 
   </tr>
 </table>
 
-**Lấy số tự phục vụ.** Người dân quét mã QR và nhận số thứ tự trên điện thoại; màn hình chờ ở trạm chỉ hiện số.
+**Lấy số tự phục vụ.** Người dân quét mã QR để nhận số thứ tự và xem thông tin hàng chờ trên điện thoại. Màn hình chờ ở trạm hiển thị các số đang gọi và đang chờ.
 
 <table>
   <tr>
@@ -165,12 +165,11 @@ stateDiagram-v2
   direction LR
   [*] --> issued: Trạm lập phiếu
   issued --> received: Bệnh viện tiếp nhận
-  received --> completed: Hoàn tất
   issued --> cancelled: Hủy
   received --> cancelled: Hủy
 ```
 
-Số lần và thời điểm bệnh viện xem phiếu lấy từ nhật ký các lần Clinic đã trả lời `referral-summary`.
+Sơ đồ mô tả luồng thường dùng. Nhân viên có quyền chuyển tuyến cập nhật trạng thái phiếu. Số lần và thời điểm bệnh viện xem phiếu lấy từ nhật ký các lần Clinic đã trả lời `referral-summary`.
 
 ### Mô hình bảo mật
 
@@ -179,10 +178,10 @@ Số lần và thời điểm bệnh viện xem phiếu lấy từ nhật ký c�
 | Xác thực | Đăng nhập Junctura (OpenID Connect, PKCE); phiên ký RS256. Chỉ tài khoản có vai trò của trạm vào được; người khác nhận 403 |
 | Phân quyền | Mỗi vai trò có danh sách quyền cố định; vai trò không có trong danh sách không có quyền nào, nên vai trò mới thêm vào hệ thống định danh không tự động đọc được dữ liệu |
 | Chia sẻ dữ liệu | Chỉ trả lời khi vé hợp lệ, đúng mục đích, đúng người trong vé; mọi trường hợp khác bị từ chối và ghi lại lý do |
-| Hiển thị an toàn | Dị ứng rỗng là "chưa ghi nhận"; thuốc trùng nhóm dị ứng bị chặn |
-| Nhật ký | Nhật ký thao tác và nhật ký Junctura chỉ ghi ai, lúc nào, làm gì, với hồ sơ nào; không chứa nội dung khám |
-| Trang công khai | `/lay-so`, `/bang-so` chỉ trả số thứ tự; cấp số cần họ tên và năm sinh khớp đúng một hồ sơ; giới hạn tần suất; chỉ cho người đã có hồ sơ |
-| AI (tùy chọn) | Tắt mặc định; chỉ gửi dữ liệu đã bỏ tên, số điện thoại, địa chỉ, mã hồ sơ, ngày sinh; chỉ nhận địa chỉ `https` hoặc `localhost`; kết quả có nhãn kiểm tra lại |
+| Hiển thị an toàn | Khi danh sách dị ứng rỗng, `allergyState` cho biết trạm chưa ghi nhận hay đã xác nhận chưa biết dị ứng nào. Thuốc trùng nhóm dị ứng bị chặn |
+| Nhật ký | Nhật ký thao tác ghi người thực hiện, thời điểm, thao tác và hồ sơ liên quan. Màn hình **Lần chia sẻ dữ liệu** ghi thời điểm, dữ liệu được xin, mục đích, hồ sơ và kết quả. Cả hai nhật ký đều không chứa nội dung khám |
+| Trang công khai | `/lay-so` trả số thứ tự và thông tin lượt chờ. `/bang-so` hiển thị thông tin hàng chờ theo điểm khám. Phản hồi không chứa thông tin định danh của người bệnh. Lấy số cần họ tên và năm sinh khớp đúng một hồ sơ và có giới hạn tần suất |
+| AI (tùy chọn) | Tắt mặc định. Nội dung gửi đi bỏ các trường định danh riêng như tên, số điện thoại, địa chỉ, mã hồ sơ và ngày sinh. Văn bản tự do như lý do khám, phản ứng dị ứng và tên chẩn đoán vẫn được gửi và có thể chứa thông tin định danh do người dùng nhập. Địa chỉ dịch vụ dùng HTTPS, riêng địa chỉ cục bộ có thể dùng HTTP. Kết quả có nhãn kiểm tra lại |
 | Bí mật | Khóa và mật khẩu nằm trong biến môi trường hoặc file `.env` (đã loại khỏi git); không có bí mật trong mã nguồn |
 
 ### Phân quyền theo vai trò
@@ -203,12 +202,12 @@ Chọn phiên bản của app trong [manifest Suite](https://github.com/vku2-ope
 
 ## Bắt đầu nhanh
 
-**Phiên bản:** Junctura Clinic **0.3.0**, cần Junctura DX-OS **0.3.0** trở lên.
+**Phiên bản:** Junctura Clinic **0.6.0**, cần Junctura DX-OS **0.6.0** trở lên.
 
-**Yêu cầu:** Git, Node.js 24 (xem `.node-version`). Chạy đủ cả hệ thống cần thêm Docker, [junctura-dxos](https://github.com/vku2-open-source-2026/junctura-dxos) phiên bản **0.3.0** trở lên đang chạy (`npm run local:up`) và [junctura-health](https://github.com/vku2-open-source-2026/junctura-health) đã chạy `npm run demo:setup`. Hai repo này nằm cạnh thư mục Clinic; nếu ở nơi khác, đặt `JUNCTURA_HEALTH_DIR`.
+**Yêu cầu:** Git, Node.js 24 (xem `.node-version`). Chạy đủ cả hệ thống cần thêm Docker, [junctura-dxos](https://github.com/vku2-open-source-2026/junctura-dxos) phiên bản **0.6.0** trở lên đang chạy (`npm run local:up`) và [junctura-health](https://github.com/vku2-open-source-2026/junctura-health) đã chạy `npm run demo:setup`. Hai repo này nằm cạnh thư mục Clinic; nếu ở nơi khác, đặt `JUNCTURA_HEALTH_DIR`.
 
 ```sh
-git clone https://github.com/vku2-open-source-2026/junctura-clinic.git
+git clone --branch v0.6.0 https://github.com/vku2-open-source-2026/junctura-clinic.git
 cd junctura-clinic
 npm ci                # cài thư viện máy chủ từ lockfile
 npm run web:install   # cài thư viện giao diện từ lockfile
@@ -217,7 +216,7 @@ npm run seed          # nạp dữ liệu mẫu vào Junctura DX-OS (một lần
 npm start             # chạy máy chủ
 ```
 
-Hoặc dùng bản phát hành: tải `junctura-clinic-0.3.0.tar.gz` và `junctura-clinic-0.3.0.tar.gz.sha256` từ [Releases](https://github.com/vku2-open-source-2026/junctura-clinic/releases), kiểm tra bằng `sha256sum -c junctura-clinic-0.3.0.tar.gz.sha256`, giải nén (`tar -xzf junctura-clinic-0.3.0.tar.gz`), vào thư mục `junctura-clinic-0.3.0` rồi chạy các lệnh trên từ `npm ci`.
+Hoặc dùng bản phát hành [Clinic 0.6.0](https://github.com/vku2-open-source-2026/junctura-clinic/releases/tag/v0.6.0). Tải `junctura-clinic-0.6.0.tar.gz` và `junctura-clinic-0.6.0.tar.gz.sha256`, kiểm tra bằng `sha256sum -c junctura-clinic-0.6.0.tar.gz.sha256`, giải nén (`tar -xzf junctura-clinic-0.6.0.tar.gz`), vào thư mục `junctura-clinic-0.6.0` rồi chạy các lệnh trên từ `npm ci`.
 
 Mở <http://localhost:5181> và đăng nhập bằng `ysi.tramyte`. Mật khẩu demo nằm trong `.junctura/demo/accounts.env` của junctura-health.
 
@@ -272,7 +271,7 @@ $env:AI_SUMMARY_MODEL="openai/gpt-oss-120b"
 npm start
 ```
 
-Sau đó vào **Cài đặt**, bật "Bật tóm tắt tự động" rồi "Dùng mô hình AI để tóm tắt". Clinic chỉ gọi API qua HTTPS, không chứa mã hay mô hình của bên thứ ba; khóa chỉ nằm trong biến môi trường.
+Sau đó vào **Cài đặt**, bật "Bật tóm tắt tự động" rồi "Dùng mô hình AI để tóm tắt". Clinic gọi API Groq qua HTTPS, không chứa mã hay mô hình của bên thứ ba. Khóa chỉ nằm trong biến môi trường.
 
 </details>
 
