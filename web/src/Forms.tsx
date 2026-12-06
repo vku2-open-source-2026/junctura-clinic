@@ -359,7 +359,7 @@ export function ReferralDialog({ record, open, onClose, onSaved }: { record: Pat
         provisionalDiagnosis: form.diagnosisName.trim() || form.diagnosisCode.trim() ? only({ code: form.diagnosisCode.trim(), name: form.diagnosisName.trim() }) : undefined,
       }), result => { notify(`Đã lập phiếu ${result.referralId}`, "ok"); close(); onSaved(result); })}>
       <div className="grid gap-4 sm:grid-cols-[1fr_11rem]">
-        <TextField label="Chuyển đến" required value={form.toFacility} onChange={set("toFacility")} error={e.toFacility} hint="Ví dụ: Bệnh viện Đà Nẵng" />
+        <TextField label="Chuyển đến" required value={form.toFacility} onChange={set("toFacility")} error={e.toFacility} hint="Ví dụ: Bệnh viện" />
         <SelectField label="Mức độ" required value={form.urgency} onChange={set("urgency")} options={URGENCY_OPTIONS} error={e.urgency} />
       </div>
       <TextAreaField label="Lý do chuyển tuyến" required rows={3} value={form.reason} onChange={set("reason")} error={e.reason} />
