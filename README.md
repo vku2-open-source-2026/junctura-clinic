@@ -29,6 +29,17 @@ Clinic thuộc Tầng 3, cùng Health và bốn ứng dụng Hospital, MyHealth,
 
 Health cung cấp hợp đồng năng lực, thành phần giao diện, danh mục và dữ liệu mẫu.
 
+## Xem nhanh
+
+Ảnh chụp từ bản demo, dữ liệu là dữ liệu giả lập.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/02-queue.png" alt="Hàng chờ khám"><br><sub><b>Hàng chờ khám</b></sub></td>
+    <td width="50%"><img src="docs/screenshots/03-record.png" alt="Hồ sơ người bệnh"><br><sub><b>Hồ sơ người bệnh</b></sub></td>
+  </tr>
+</table>
+
 ## Điểm nổi bật
 
 - Hàng chờ theo ngày và điểm khám ưu tiên lượt khẩn, trẻ dưới 6 tuổi và người từ 60 tuổi.
