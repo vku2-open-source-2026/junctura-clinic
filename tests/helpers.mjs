@@ -44,7 +44,7 @@ export const fixture = {
         ],
       },
     ],
-    referrals: [{ referralId: "CT-1", subject: "s-1", issuedAt: "2026-10-28T08:00:00.000Z", toFacility: "Bệnh viện Đà Nẵng", urgency: "urgent", reason: "Đau ngực", fromFacility: "Trạm Y tế thử nghiệm" }],
+    referrals: [{ referralId: "CT-1", subject: "s-1", issuedAt: "2026-10-28T08:00:00.000Z", toFacility: "Bệnh viện", urgency: "urgent", reason: "Đau ngực", fromFacility: "Trạm Y tế thử nghiệm" }],
   },
   accounts: {
     users: [

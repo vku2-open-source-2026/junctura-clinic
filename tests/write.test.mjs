@@ -166,7 +166,7 @@ test("referrals get the next number and appear in the list", async () => {
     const bad = await call(app, "POST", "/api/patients/P0002/referrals", { toFacility: "", urgency: "now", reason: "x" });
     assert.equal(bad.status, 422);
     const made = await call(app, "POST", "/api/patients/P0002/referrals", {
-      toFacility: "Bệnh viện Đà Nẵng", urgency: "urgent", reason: "Ho ra máu, cần chụp phổi", provisionalDiagnosis: { code: "R04.2", name: "Ho ra máu" }, treatmentGiven: "Cho nằm nghỉ, theo dõi mạch",
+      toFacility: "Bệnh viện", urgency: "urgent", reason: "Ho ra máu, cần chụp phổi", provisionalDiagnosis: { code: "R04.2", name: "Ho ra máu" }, treatmentGiven: "Cho nằm nghỉ, theo dõi mạch",
     });
     assert.equal(made.status, 201);
     assert.match(made.body.referralId, /^CT-2026-\d{6}$/);
