@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
-// Repository hygiene for the OLP FOSS rules: every file that can hold a comment
+// Repository hygiene for the FOSS rules: every file that can hold a comment
 // states its license, project license files exist, no dependency is bundled.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
