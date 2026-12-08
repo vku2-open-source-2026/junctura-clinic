@@ -30,7 +30,7 @@
     "seed": "node scripts/seed.mjs"
   },
   "dependencies": {
-    "@junctura/health-contracts": "^1.1.0",
+    "@junctura/health-contracts": "^1.2.0",
     "@junctura/server-client": "^0.1.0"
   }
 }
