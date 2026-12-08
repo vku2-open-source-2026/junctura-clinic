@@ -9,6 +9,8 @@ Tài liệu này ghi lại mọi thay đổi đáng chú ý của Junctura Clini
 
 ## Unreleased
 
+- Nâng `@junctura/health-contracts` lên 1.2.0: thời hạn gọi năng lực 8 giây và phiên bản hợp đồng mới.
+
 ## 0.6.0
 
 - Dùng chung số phiên bản của Junctura Suite khi phát hành thành phần này.
