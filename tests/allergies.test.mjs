@@ -50,7 +50,7 @@ test("an allergy write failure retains old rows and retry reuses folded matches"
   const old = (await data.get(patientId)).allergies[0];
   const removed = { substance: "Tôm", severity: "mild", reaction: "Ngứa" };
   await data.setAllergies(patientId, { items: [old, removed], noKnownAllergies: false }, by);
-  const oldId = client.records(COLLECTIONS.allergies).find(row => row.data.substance === old.substance).id;
+  const oldId = client.records(COLLECTIONS.allergies).find(row => row.data.resource.code.text === old.substance).id;
 
   const added = { substance: "Đậu nành", severity: "moderate", reaction: "Nổi mẩn" };
   const updated = { substance: "Pénicillin", severity: "severe", reaction: "Nổi mề đay và phù" };
@@ -59,7 +59,7 @@ test("an allergy write failure retains old rows and retry reuses folded matches"
   const request = client.request;
   const failedWrite = new Error("simulated allergy write failure");
   client.request = (path, options) => {
-    if (path === `/v2/data/${COLLECTIONS.allergies}` && options?.json?.data.substance === last.substance) throw failedWrite;
+    if (path === `/v2/data/${COLLECTIONS.allergies}` && options?.json?.data.resource.code.text === last.substance) throw failedWrite;
     return request(path, options);
   };
   await assert.rejects(data.setAllergies(patientId, input, by), { code: "store-unavailable" });
@@ -74,5 +74,5 @@ test("an allergy write failure retains old rows and retry reuses folded matches"
 
   client.request = request;
   assert.deepEqual((await data.setAllergies(patientId, input, by)).allergies, input.items);
-  assert.equal(client.records(COLLECTIONS.allergies).find(row => row.data.substance === updated.substance).id, oldId);
+  assert.equal(client.records(COLLECTIONS.allergies).find(row => row.data.resource.code.text === updated.substance).id, oldId);
 });

@@ -9,7 +9,7 @@ Tài liệu này ghi lại mọi thay đổi đáng chú ý của Junctura Clini
 
 ## Unreleased
 
-- Nâng `@junctura/health-contracts` lên 1.2.0: thời hạn gọi năng lực 8 giây và phiên bản hợp đồng mới.
+- Store clinical data as validated FHIR R4 resources, provide FHIR referral and allergy bundles, and route referrals to the selected hospital.
 
 ## 0.6.0
 

@@ -5,6 +5,7 @@
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createJuncturaClient } from "@junctura/server-client";
+import { CLINIC_ORGANIZATION } from "../server/clinical-fhir.mjs";
 import { loadConfig } from "../server/config.mjs";
 import { buildClinicData } from "../server/data.mjs";
 
@@ -13,7 +14,29 @@ const localDay = (date = new Date()) => `${date.getFullYear()}-${String(date.get
 /** Reads the shared synthetic dataset and writes it into the app's Core collections. */
 export async function seedFromHealthDir({ healthDir, client, today = localDay(), now = () => new Date() }) {
   const seed = await import(pathToFileURL(resolve(healthDir, "seed/generate.mjs")).href);
-  const clinic = seed.rebase(seed.loadData("clinic.json"), today);
+  const dataset = seed.loadData("clinic.json");
+  for (const filename of ["an.json", "binh.json"]) {
+    const resources = seed.loadData(filename);
+    const person = resources.find(item => item.resourceType === "Patient");
+    const patient = dataset.patients.find(item => item.patientId === person.id);
+    const encounter = resources.find(item => item.resourceType === "Encounter" && item.serviceProvider.reference === CLINIC_ORGANIZATION);
+    const diagnosis = resources.find(item => item.resourceType === "Condition");
+    const referral = resources.find(item => item.resourceType === "ServiceRequest" && item.requester.reference === CLINIC_ORGANIZATION);
+    const visit = patient.encounters.find(item => item.date === encounter.period.start);
+    const provisionalDiagnosis = { code: diagnosis.code.coding[0].code, name: diagnosis.code.text };
+    visit.diagnosis = provisionalDiagnosis;
+    const referralFields = {
+      toFacility: referral.performer[0].reference.slice("Organization/".length),
+      reason: referral.reasonCode[0].text, provisionalDiagnosis,
+    };
+    const existing = dataset.referrals.find(item => item.referralId === referral.id);
+    if (existing) Object.assign(existing, referralFields);
+    else dataset.referrals.push({
+      referralId: referral.id, subject: patient.subject, issuedAt: `${visit.date}T08:00:00.000Z`,
+      urgency: referral.priority ?? "routine", ...referralFields,
+    });
+  }
+  const clinic = seed.rebase(dataset, today);
   const accounts = seed.loadData("accounts.json");
   return buildClinicData({ client, clinic, accounts, today, now });
 }

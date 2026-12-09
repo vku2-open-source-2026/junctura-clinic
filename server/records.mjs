@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
 import { createHash, randomUUID } from "node:crypto";
+import { validateClinicalWrite } from "./clinical-fhir.mjs";
 import { DomainError } from "./errors.mjs";
 
 const PAGE = 100;
@@ -48,6 +49,7 @@ export async function listRecords(client, collection) {
 
 /** Creates one record with an Idempotency-Key. Returns the Core record envelope. */
 export async function createRecord(client, collection, data, { idempotencyKey = randomUUID() } = {}) {
+  validateClinicalWrite(collection, data);
   try {
     const response = await client.request(`/v2/data/${collection}`, {
       method: "POST", json: { data }, idempotencyKey,
@@ -78,6 +80,7 @@ export async function readRecord(client, collection, id) {
 
 /** Replaces a record body under its current ETag. */
 export async function patchRecord(client, collection, id, data, ifMatch, { idempotencyKey = randomUUID() } = {}) {
+  validateClinicalWrite(collection, data);
   try {
     const response = await client.request(`/v2/data/${collection}/${encodeURIComponent(id)}`, {
       method: "PATCH", json: { data }, ifMatch, idempotencyKey,

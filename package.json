@@ -30,7 +30,8 @@
     "seed": "node scripts/seed.mjs"
   },
   "dependencies": {
-    "@junctura/health-contracts": "^1.2.0",
+    "@junctura/health-contracts": "file:/home/nguyen/wt-fhir-t1/contracts",
+    "@junctura/health-fhir": "file:/home/nguyen/wt-fhir-t1/contracts/fhir",
     "@junctura/server-client": "^0.1.0"
   }
 }

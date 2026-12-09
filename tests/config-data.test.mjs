@@ -5,6 +5,9 @@ import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { getContract, validateValue } from "@junctura/health-contracts";
+import { createCapabilityHandler } from "../server/capabilities.mjs";
 import { loadConfig } from "../server/config.mjs";
 import { buildClinicData, fold } from "../server/data.mjs";
 import { parseEnv } from "../server/env.mjs";
@@ -68,7 +71,8 @@ test("dosesDue lists the next dose of a series and the yearly repeat, and nothin
   assert.deepEqual(dosesDue([dose("999", "2020-01-01", 1)], today), [], "unknown vaccines are ignored");
 });
 
-const healthDir = resolve(process.env.JUNCTURA_HEALTH_DIR ?? "../junctura-health");
+const installedContracts = new URL(import.meta.resolve("@junctura/health-contracts"));
+const healthDir = resolve(process.env.JUNCTURA_HEALTH_DIR ?? fileURLToPath(new URL("..", installedContracts)));
 test("the shared synthetic dataset loads when junctura-health is available", { skip: !existsSync(join(healthDir, "seed/generate.mjs")) && "junctura-health checkout not found" }, async () => {
   const data = await seedFromHealthDir({ healthDir, client: createFakeCore(), today: "2026-11-01" });
   assert.equal((await data.list()).length, 50);
@@ -78,6 +82,40 @@ test("the shared synthetic dataset loads when junctura-health is available", { s
   assert.equal(an.allergies[0].substance, "Penicillin");
   assert.equal(an.allergies[0].severity, "severe");
   assert.equal("subject" in an, false);
+  const { loadData } = await import(pathToFileURL(join(healthDir, "seed/generate.mjs")).href);
+  const { patients } = loadData("clinic.json");
+  for (const [patientId, referralId, atc, icd] of [
+    ["P0001", "CT-2026-000123", "J01C", "R07.4"],
+    ["P0002", "CT-BINH-CHUYEN-TUYEN", "N02BA01", "J45.9"],
+  ]) {
+    const dataSubject = patients.find(item => item.patientId === patientId).subject;
+    for (const [slug, purpose, input] of [
+      ["allergy-list", "treatment", {}], ["referral-summary", "referral_intake", { referralId }],
+    ]) {
+      const handler = createCapabilityHandler({ data, junctura: {
+        redeemTicket: async () => ({ active: true, context: { purpose, dataSubject } }),
+      } });
+      let status;
+      let result;
+      const body = JSON.stringify({ invocationId: "demo", input });
+      await handler({
+        method: "POST", url: `/capabilities/${slug}`, headers: { "content-type": "application/json" },
+        async *[Symbol.asyncIterator]() { yield Buffer.from(body); },
+      }, {
+        writeHead(value) { status = value; },
+        end(payload) { result = JSON.parse(payload); },
+      });
+      assert.equal(status, 200);
+      assert.deepEqual(validateValue(getContract(slug).outputSchema, result.output), []);
+      const resources = result.output.entry.map(item => item.resource);
+      assert.deepEqual(resources.find(item => item.resourceType === "Patient"), { id: patientId, resourceType: "Patient" });
+      if (slug === "allergy-list") assert.equal(resources[1].code.coding[0].code, atc);
+      else {
+        assert.equal(resources[0].id, referralId);
+        assert.equal(resources[1].code.coding[0].code, icd);
+      }
+    }
+  }
   const later = await seedFromHealthDir({ healthDir, client: createFakeCore(), today: "2026-12-02" });
   assert.equal((await later.get("P0001")).encounters.at(-1).date, "2026-11-28", "dates move with the demo day");
 });

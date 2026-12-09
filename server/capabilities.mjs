@@ -21,11 +21,7 @@ const pick = (item, keys) => Object.fromEntries(keys.map(key => [key, item[key]]
 
 /** Projections from a Clinic record to each contract's output. Missing required text becomes an honest placeholder. */
 const PROJECTIONS = {
-  "allergy-list": (record, { now }) => ({
-    allergies: record.allergies.map(item => pick(item, ["substance", "severity", "reaction"])),
-    allergyState: record.allergyState,
-    updatedAt: record.updatedAt ?? now,
-  }),
+  "allergy-list": (_record, { bundle }) => bundle,
   "pre-visit-summary": (record, { now }) => ({
     patientName: record.patientName, birthYear: record.birthYear, sex: record.sex,
     allergies: record.allergies.map(item => pick(item, ["substance", "severity", "reaction"])),
@@ -39,13 +35,7 @@ const PROJECTIONS = {
     vaccinations: record.vaccinations.map(item => pick(item, ["vaccine", "code", "date", "doseNumber"])),
     updatedAt: record.vaccinationsUpdatedAt ?? now,
   }),
-  "referral-summary": (record, { input, facility }) => {
-    const item = record.referrals.find(referral => referral.referralId === input.referralId && referral.status !== "cancelled");
-    return item && {
-      referralId: item.referralId, issuedAt: item.issuedAt, fromFacility: facility, toFacility: item.toFacility, urgency: item.urgency, reason: item.reason,
-      provisionalDiagnosis: diagnosisOf(item.provisionalDiagnosis), treatmentGiven: item.treatmentGiven ?? "Chưa ghi xử trí",
-    };
-  },
+  "referral-summary": (_record, { bundle }) => bundle,
 };
 
 /** The capabilities this app provides: the contracts that name junctura-clinic as provider. */
@@ -124,9 +114,9 @@ export function createCapabilityHandler({ data, junctura, now = () => new Date()
       throw new Refusal(403, policy.reason);
     }
     // One read of the Core state: capability calls must answer inside the manifest timeout.
-    const { patientId, patient } = await data.patientBySubject(context.dataSubject);
+    const { patientId, patient, bundle } = await data.patientBySubject(context.dataSubject, slug, input);
     const stamp = now();
-    const output = patient && PROJECTIONS[slug](patient, { input, facility: data.facility, now: stamp.toISOString() });
+    const output = patient && PROJECTIONS[slug](patient, { bundle, now: stamp.toISOString() });
     if (!output) {
       await record(slug, context, patientId, "no_record", input.referralId);
       throw new Refusal(404, "no_record");

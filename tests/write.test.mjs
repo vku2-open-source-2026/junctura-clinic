@@ -166,11 +166,18 @@ test("referrals get the next number and appear in the list", async () => {
     const bad = await call(app, "POST", "/api/patients/P0002/referrals", { toFacility: "", urgency: "now", reason: "x" });
     assert.equal(bad.status, 422);
     const made = await call(app, "POST", "/api/patients/P0002/referrals", {
-      toFacility: "Bệnh viện", urgency: "urgent", reason: "Ho ra máu, cần chụp phổi", provisionalDiagnosis: { code: "R04.2", name: "Ho ra máu" }, treatmentGiven: "Cho nằm nghỉ, theo dõi mạch",
+      toFacility: "benh-vien-b", urgency: "urgent", reason: "Ho ra máu, cần chụp phổi", provisionalDiagnosis: { code: "R04.2", name: "Ho ra máu" }, treatmentGiven: "Cho nằm nghỉ, theo dõi mạch",
     });
     assert.equal(made.status, 201);
     assert.match(made.body.referralId, /^CT-2026-\d{6}$/);
     assert.equal(made.body.record.referrals.at(-1).provisionalDiagnosis.name, "Ho ra máu");
+    assert.equal(made.body.record.referrals.at(-1).toFacility, "Bệnh viện B");
+    const request = app.client.requests.find(request => request.path === "/v1/workflows/executions");
+    assert.equal(request.json.input.donViNhan, "benh-vien-b");
+    assert.equal(request.json.input.ma_ho_so, made.body.referralId);
+    assert.equal(request.json.input.dataSubject, "s-2");
+    const saved = app.client.records("clinic_referrals").find(row => row.data.resource.id === made.body.referralId);
+    assert.deepEqual(saved.data.resource.performer, [{ reference: "Organization/benh-vien-b" }]);
     const list = (await call(app, "GET", "/api/referrals")).body.referrals;
     assert.deepEqual(list.map(item => item.patientId), ["P0002", "P0001"]);
   });
