@@ -40,7 +40,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: vku2-open-source-2026/junctura-health
-          ref: 73eaf784d73f7eb57aa61c0ad1acaa91f0419eda
+          ref: afa5342bf4828b82803f892d1f4ab8f753800748
           path: .junctura-health
           persist-credentials: false
       - name: Install server dependencies from the lockfile

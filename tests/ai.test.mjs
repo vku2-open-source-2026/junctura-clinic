@@ -9,7 +9,7 @@ const record = {
   patientId: "P0001", patientName: "Nguyễn Văn An", birthYear: 1968, sex: "male", ward: "Hòa Khánh Bắc", phone: "0905123456", insuranceNo: "DN4797912345678",
   allergyState: "recorded", allergies: [{ substance: "Penicillin", severity: "severe", reaction: "Nổi mề đay" }],
   chronicConditions: [{ name: "Tăng huyết áp", since: "2019-03-12" }], currentMedications: [{ name: "Amlodipin", dose: "5 mg" }],
-  encounters: [{ date: "2026-10-28", reason: "Đau ngực", diagnosis: { code: "I20.9", name: "Cơn đau thắt ngực" } }],
+  encounters: [{ date: "2026-10-28", reason: "Đau ngực", diagnosis: { name: "Cơn đau thắt ngực" } }],
 };
 const answer = text => async () => new Response(JSON.stringify({ choices: [{ message: { content: text } }] }), { status: 200 });
 

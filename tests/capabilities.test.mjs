@@ -42,19 +42,23 @@ test("an allowed call redeems the ticket and answers exactly { output } that fit
     assert.equal(status, 200);
     assert.deepEqual(Object.keys(body), ["output"]);
     assert.deepEqual(validateValue(getContract("allergy-list").outputSchema, body.output), []);
-    assert.equal(body.output.allergyState, "recorded");
-    assert.equal(body.output.allergies[0].substance, "Penicillin");
+    const [patient, allergy] = body.output.entry.map(item => item.resource);
+    assert.deepEqual(patient, { resourceType: "Patient", id: "P0001" });
+    assert.deepEqual(allergy.code, { text: "Penicillin" });
+    assert.equal(allergy.patient.reference, "Patient/P0001");
     assert.deepEqual(app.calls, [{ authorization: TICKET, invocationId: "inv-1", input: {} }]);
   } finally { await app.close(); }
 });
 
 test("an empty allergy list is never reported as none unless staff confirmed it", async () => {
-  const app = await start({ context: { purpose: "dispensing", dataSubject: "s-2" } });
+  const app = await start({ context: { purpose: "treatment", dataSubject: "s-2" } });
   try {
-    assert.equal((await app.call("allergy-list")).body.output.allergyState, "not-recorded");
+    const empty = [{ resource: { resourceType: "Patient", id: "P0002" } }];
+    assert.deepEqual((await app.call("allergy-list")).body.output.entry, empty);
+    assert.equal((await app.call("pre-visit-summary")).body.output.allergyState, "not-recorded");
     await app.data.setAllergies("P0002", { items: [], noKnownAllergies: true }, { username: "ysi.tramyte" });
-    const confirmed = (await app.call("allergy-list")).body.output;
-    assert.deepEqual([confirmed.allergies, confirmed.allergyState], [[], "none-known"]);
+    assert.deepEqual((await app.call("allergy-list")).body.output.entry, empty);
+    assert.equal((await app.call("pre-visit-summary")).body.output.allergyState, "none-known");
   } finally { await app.close(); }
 });
 
@@ -85,7 +89,11 @@ test("referral-summary finds the person's own referral and nobody else's", async
     const own = await app.call("referral-summary", { referralId: "CT-1" });
     assert.equal(own.status, 200);
     assert.deepEqual(validateValue(getContract("referral-summary").outputSchema, own.body.output), []);
-    assert.equal(own.body.output.fromFacility, "Trạm Y tế thử nghiệm");
+    const resources = own.body.output.entry.map(item => item.resource);
+    assert.deepEqual(resources.map(item => item.resourceType), ["ServiceRequest", "Condition", "Encounter", "Patient"]);
+    assert.equal(resources[0].performer[0].reference, "Organization/benh-vien-a");
+    assert.deepEqual(resources[1].code, { text: "Đau ngực" });
+    assert.deepEqual(resources[0].reasonCode, [{ text: "Đau ngực" }]);
     assert.equal((await app.call("referral-summary", { referralId: "CT-404" })).status, 404);
   } finally { await app.close(); }
   const other = await start({ context: { purpose: "referral_intake", dataSubject: "s-2" } });

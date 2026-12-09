@@ -16,9 +16,12 @@ const isObject = value => value !== null && typeof value === "object" && !Array.
 const clean = value => String(value).normalize("NFC").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim();
 
 /** Collects errors so a form can show all of them at once. */
-export function check(input, rules) {
+export function check(input, rules, { strict = false } = {}) {
   if (!isObject(input)) throw new ValidationError({ _: "Dữ liệu gửi lên không hợp lệ." });
   const fields = {};
+  if (strict && Object.keys(input).some(name => !Object.hasOwn(rules, name))) {
+    fields._ = "Dữ liệu có trường không được phép.";
+  }
   const out = {};
   for (const [name, rule] of Object.entries(rules)) {
     try {
@@ -103,10 +106,10 @@ export const date = (label, { min, max, required = true } = {}) => value => {
 };
 
 /** An optional nested object checked with its own rules. */
-export const object = rules => value => {
+export const object = (rules, options) => value => {
   if (empty(value)) return undefined;
   try {
-    return check(value, rules);
+    return check(value, rules, options);
   } catch (error) {
     if (error instanceof ValidationError) throw new RangeError(Object.values(error.fields)[0]);
     throw error;
@@ -114,13 +117,13 @@ export const object = rules => value => {
 };
 
 /** A list of objects, each checked with the same rules. */
-export const list = (label, rules, { max = 20 } = {}) => value => {
+export const list = (label, rules, { max = 20, strict = false } = {}) => value => {
   if (empty(value)) return [];
   if (!Array.isArray(value)) throw new RangeError(`${label} không hợp lệ.`);
   if (value.length > max) throw new RangeError(`${label} tối đa ${max} mục.`);
   return value.map((item, index) => {
     try {
-      return check(item, rules);
+      return check(item, rules, { strict });
     } catch (error) {
       if (error instanceof ValidationError) throw new RangeError(`${label} (mục ${index + 1}): ${Object.values(error.fields)[0]}`);
       throw error;

@@ -1,5 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
+import { randomUUID } from "node:crypto";
+import { buildBundle, buildPatient } from "@junctura/health-contracts/fhir";
+import { clinicalCollections, clinicalProperties, decodeClinicalRow, encodeClinicalRow, HOSPITALS, textOnlyClinicalRow } from "./clinical-fhir.mjs";
 import { findAllergyConflicts, fold as foldAllergen } from "./allergy-rules.mjs";
 import { DomainError } from "./errors.mjs";
 import { createRecord, deleteRecord, keyFor, listRecords, patchRecord, readRecord, registerSchema } from "./records.mjs";
@@ -10,6 +13,9 @@ export { DomainError } from "./errors.mjs";
 
 const CLINIC_APP = "junctura-clinic";
 const DAY = 86_400_000;
+const FHIR_WORKFLOW_STATUS = Object.freeze({
+  running: "active", completed: "completed", cancelled: "revoked", failed: "entered-in-error",
+});
 /** The station's calendar day: the server's local date, not UTC (UTC would make 00:00-07:00 in Vietnam count as yesterday). */
 const localDay = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
@@ -37,6 +43,9 @@ const text = (extra = {}) => ({ type: "string", ...extra });
 const integer = (extra = {}) => ({ type: "integer", ...extra });
 const boolean = (extra = {}) => ({ type: "boolean", ...extra });
 const object = properties => ({ type: "object", properties });
+const clinicalSchema = (collection, fields) => ({
+  ...object({ ...fields, ...clinicalProperties(collection) }), required: ["resource"], additionalProperties: false,
+});
 
 /** Desired-state schemas registered before the first read or write of each collection. */
 export const SCHEMAS = Object.freeze({
@@ -49,25 +58,20 @@ export const SCHEMAS = Object.freeze({
     birth_year: integer({ minimum: 1900, maximum: 2100 }), sex: text({ enum: ["male", "female"] }), ward: text(),
     phone: text(), insurance_no: text(), no_known_allergies: boolean(), created_at: text(), updated_at: text(), vaccinations_updated_at: text(),
   }),
-  [COLLECTIONS.allergies]: object({
-    patient_id: text(), seq: integer({ minimum: 1 }), substance: text(), severity: text({ enum: ["mild", "moderate", "severe"] }), reaction: text(),
-  }),
-  [COLLECTIONS.conditions]: object({
-    patient_id: text(), seq: integer({ minimum: 1 }), code: text(), name: text(), since: text(),
-  }),
+  [COLLECTIONS.allergies]: clinicalSchema(COLLECTIONS.allergies, { seq: integer({ minimum: 1 }) }),
+  [COLLECTIONS.conditions]: clinicalSchema(COLLECTIONS.conditions, { seq: integer({ minimum: 1 }), since: text() }),
   [COLLECTIONS.medications]: object({
     patient_id: text(), seq: integer({ minimum: 1 }), name: text(), dose: text(), since: text(), stopped_on: text(),
   }),
-  [COLLECTIONS.encounters]: object({
-    patient_id: text(), seq: integer({ minimum: 1 }), date: text(), reason: text(), diagnosis_code: text(), diagnosis_name: text(),
+  [COLLECTIONS.encounters]: clinicalSchema(COLLECTIONS.encounters, {
+    seq: integer({ minimum: 1 }), reason: text(),
     vitals: text(), notes: text(), advice: text(), prescriptions: text(), by_user: text(),
   }),
   [COLLECTIONS.vaccinations]: object({
     patient_id: text(), seq: integer({ minimum: 1 }), vaccine: text(), code: text(), date: text(), dose_number: integer({ minimum: 1 }), lot: text(), by_user: text(),
   }),
-  [COLLECTIONS.referrals]: object({
-    referral_id: text({ minLength: 1 }), patient_id: text(), issued_at: text(), to_facility: text(), urgency: text({ enum: ["routine", "urgent", "emergency"] }),
-    reason: text(), diagnosis_code: text(), diagnosis_name: text(), treatment_given: text(), by_user: text(), status: text({ enum: ["issued", "received", "cancelled"] }),
+  [COLLECTIONS.referrals]: clinicalSchema(COLLECTIONS.referrals, {
+    issued_at: text(), recipientLabel: text(), treatment_given: text(), by_user: text(), draftKey: text(), encounterId: text(), workflowDefinitionId: text(), workflowId: text(),
   }),
   [COLLECTIONS.queue]: object({
     seq: integer({ minimum: 1 }), day: text(), ticket: integer({ minimum: 1 }), patient_id: text(), reason: text(), priority: text({ enum: ["normal", "urgent"] }),
@@ -89,8 +93,28 @@ async function registerSchemas(client) {
   for (const [collection, schema] of Object.entries(SCHEMAS)) await registerSchema(client, collection, { schema });
 }
 
+async function migrateClinicalRows(client) {
+  for (const collection of clinicalCollections) {
+    for (const row of await listRecords(client, collection)) {
+      if (row.resource && textOnlyClinicalRow(row) === row) continue;
+      const current = await readRecord(client, collection, row._coreId);
+      const updated = current.data.resource
+        ? textOnlyClinicalRow(current.data)
+        : encodeClinicalRow(collection, current.data, row._coreId);
+      if (updated !== current.data) await patchRecord(client, collection, row._coreId, updated, current.etag);
+    }
+  }
+}
+
+function createClinicalRow(client, collection, row, idempotencyKey = randomUUID()) {
+  return createRecord(client, collection, encodeClinicalRow(collection, row, idempotencyKey), { idempotencyKey });
+}
+
 async function readState(client) {
-  const entries = await Promise.all(Object.entries(COLLECTIONS).map(async ([key, collection]) => [key, await listRecords(client, collection)]));
+  const entries = await Promise.all(Object.entries(COLLECTIONS).map(async ([key, collection]) => {
+    const rows = await listRecords(client, collection);
+    return [key, clinicalCollections.includes(collection) ? rows.map(row => decodeClinicalRow(collection, row)) : rows];
+  }));
   return Object.fromEntries(entries);
 }
 
@@ -114,22 +138,22 @@ export async function seedClinicData({ client, clinic, accounts, today, now = ()
       await createRecord(client, COLLECTIONS.patients, patientData, { idempotencyKey: keyFor("clinic", "patient", patient.patientId) });
       bySubject.set(patient.subject, patient.patientId);
       for (const [index, item] of patient.allergies.entries()) {
-        await createRecord(client, COLLECTIONS.allergies, { patient_id: patient.patientId, seq: ++counters.allergies, substance: item.substance, severity: item.severity, reaction: item.reaction },
-          { idempotencyKey: keyFor("clinic", "allergy", patient.patientId, index) });
+        await createClinicalRow(client, COLLECTIONS.allergies, { patient_id: patient.patientId, seq: ++counters.allergies, substance: item.substance, severity: item.severity, reaction: item.reaction },
+          keyFor("clinic", "allergy", patient.patientId, index));
       }
       for (const [index, item] of patient.chronicConditions.entries()) {
-        await createRecord(client, COLLECTIONS.conditions, compact({ patient_id: patient.patientId, seq: ++counters.conditions, code: item.code, name: item.name, since: item.since }),
-          { idempotencyKey: keyFor("clinic", "condition", patient.patientId, index) });
+        await createClinicalRow(client, COLLECTIONS.conditions, compact({ patient_id: patient.patientId, seq: ++counters.conditions, name: item.name, since: item.since }),
+          keyFor("clinic", "condition", patient.patientId, index));
       }
       for (const [index, item] of patient.currentMedications.entries()) {
         await createRecord(client, COLLECTIONS.medications, { patient_id: patient.patientId, seq: ++counters.medications, name: item.name, dose: item.dose, since: item.since },
           { idempotencyKey: keyFor("clinic", "medication", patient.patientId, index) });
       }
       for (const [index, item] of patient.encounters.entries()) {
-        await createRecord(client, COLLECTIONS.encounters, compact({
+        await createClinicalRow(client, COLLECTIONS.encounters, compact({
           patient_id: patient.patientId, seq: ++counters.encounters, date: item.date, reason: item.reason,
-          diagnosis_code: item.diagnosis?.code, diagnosis_name: item.diagnosis?.name,
-        }), { idempotencyKey: keyFor("clinic", "encounter", patient.patientId, index) });
+          diagnosis_name: item.diagnosis?.name,
+        }), keyFor("clinic", "encounter", patient.patientId, index));
       }
       for (const [index, item] of patient.vaccinations.entries()) {
         await createRecord(client, COLLECTIONS.vaccinations, compact({
@@ -140,10 +164,10 @@ export async function seedClinicData({ client, clinic, accounts, today, now = ()
     for (const [index, item] of clinic.referrals.entries()) {
       const patientId = bySubject.get(item.subject);
       if (!patientId) continue;
-      await createRecord(client, COLLECTIONS.referrals, compact({
+      await createClinicalRow(client, COLLECTIONS.referrals, compact({
         referral_id: item.referralId, patient_id: patientId, issued_at: item.issuedAt, to_facility: item.toFacility, urgency: item.urgency, reason: item.reason,
-        diagnosis_code: item.provisionalDiagnosis?.code, diagnosis_name: item.provisionalDiagnosis?.name, treatment_given: item.treatmentGiven, status: "issued",
-      }), { idempotencyKey: keyFor("clinic", "referral", item.referralId, index) });
+        diagnosis_name: item.provisionalDiagnosis?.name, treatment_given: item.treatmentGiven, status: "issued",
+      }), keyFor("clinic", "referral", item.referralId, index));
     }
   }
 
@@ -166,6 +190,7 @@ export async function seedClinicData({ client, clinic, accounts, today, now = ()
 export async function createClinicData({ client, clinic, accounts, today, now = () => new Date(), seed = true } = {}) {
   if (!client) throw new TypeError("a Junctura client is required");
   await registerSchemas(client);
+  await migrateClinicalRows(client);
   if (seed && (clinic || accounts)) await seedClinicData({ client, clinic, accounts, today, now });
 
   const state = await readState(client);
@@ -223,12 +248,35 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
   const referralOf = (item, views) => compact({
     ...views.get(item.referral_id), status: item.status ?? "issued",
     referralId: item.referral_id, issuedAt: item.issued_at, toFacility: item.to_facility, urgency: item.urgency, reason: item.reason,
-    provisionalDiagnosis: item.diagnosis_name ? compact({ code: item.diagnosis_code, name: item.diagnosis_name }) : undefined, treatmentGiven: item.treatment_given,
+    provisionalDiagnosis: item.diagnosis_name ? { name: item.diagnosis_name } : undefined, treatmentGiven: item.treatment_given,
   });
   const encounterOf = item => compact({
-    date: item.date, reason: item.reason, diagnosis: item.diagnosis_name ? compact({ code: item.diagnosis_code, name: item.diagnosis_name }) : undefined,
+    date: item.date, reason: item.reason, diagnosis: item.diagnosis_name ? { name: item.diagnosis_name } : undefined,
     vitals: parse(item.vitals), notes: item.notes, advice: item.advice, prescriptions: parse(item.prescriptions), by: item.by_user,
   });
+
+  const referralEncounter = (state, patientId, day) => state.encounters
+    .filter(item => item.patient_id === patientId && item.date <= day)
+    .sort((a, b) => b.date.localeCompare(a.date) || Number(b.seq) - Number(a.seq))[0];
+
+  function capabilityBundle(state, patientId, slug, input) {
+    const patient = buildPatient({ id: patientId }, slug);
+    if (slug === "allergy-list") {
+      const resources = state.allergies.filter(item => item.patient_id === patientId)
+        .sort((a, b) => Number(a.seq) - Number(b.seq)).map(item => item.resource);
+      return buildBundle([patient, ...resources], slug);
+    }
+    const referral = state.referrals.find(item => item.patient_id === patientId && item.referral_id === input.referralId
+      && (item.status === "issued" || item.status === "received"));
+    if (!referral) return null;
+    const encounter = referral.encounterId
+      ? state.encounters.find(item => item.patient_id === patientId && item.resource.id === referral.encounterId)
+      : referralEncounter(state, patientId, referral.issued_at.slice(0, 10));
+    if (!encounter) return null;
+    const diagnosis = referral.diagnosis ?? encounter.diagnosis;
+    if (!diagnosis) return null;
+    return buildBundle([referral.resource, diagnosis, encounter.resource, patient], slug);
+  }
 
   function getFrom(state, patientId) {
     const patient = patientRow(state, patientId);
@@ -240,13 +288,13 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
       patientId, patientName: patient.name, birthYear: patient.birth_year, sex: patient.sex, ward: patient.ward, phone: patient.phone, insuranceNo: patient.insurance_no,
       allergyState: allergyStateOf(patient, allergies.length), allergies,
       chronicConditions: state.conditions.filter(item => item.patient_id === patientId).sort((a, b) => a.since.localeCompare(b.since) || Number(a.seq) - Number(b.seq))
-        .map(item => compact({ id: item.seq, code: item.code, name: item.name, since: item.since })),
+        .map(item => compact({ id: item.seq, name: item.name, since: item.since })),
       currentMedications: state.medications.filter(item => item.patient_id === patientId && !item.stopped_on)
         .sort((a, b) => a.since.localeCompare(b.since) || Number(a.seq) - Number(b.seq))
         .map(item => ({ id: item.seq, name: item.name, dose: item.dose, since: item.since })),
       encounters: state.encounters.filter(item => item.patient_id === patientId).sort((a, b) => a.date.localeCompare(b.date) || Number(a.seq) - Number(b.seq)).map(encounterOf),
       vaccinations, vaccinesDue: dosesDue(vaccinations, clock()),
-      referrals: state.referrals.filter(item => item.patient_id === patientId).sort((a, b) => a.issued_at.localeCompare(b.issued_at) || a.referral_id.localeCompare(b.referral_id)).map(item => referralOf(item, views)),
+      referrals: state.referrals.filter(item => item.patient_id === patientId && item.status !== "draft").sort((a, b) => a.issued_at.localeCompare(b.issued_at) || a.referral_id.localeCompare(b.referral_id)).map(item => referralOf(item, views)),
       updatedAt: patient.updated_at, vaccinationsUpdatedAt: patient.vaccinations_updated_at,
     });
   }
@@ -275,7 +323,7 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
   const referralsFrom = state => {
     const views = referralViews(state);
     const patients = new Map(state.patients.map(patient => [patient.patient_id, patient]));
-    return [...state.referrals].sort((a, b) => b.issued_at.localeCompare(a.issued_at) || b.referral_id.localeCompare(a.referral_id))
+    return state.referrals.filter(item => item.status !== "draft").sort((a, b) => b.issued_at.localeCompare(a.issued_at) || b.referral_id.localeCompare(a.referral_id))
       .map(item => ({ ...referralOf(item, views), patientId: item.patient_id, patientName: patients.get(item.patient_id)?.name }));
   };
 
@@ -315,7 +363,7 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
         waiting: line.filter(item => item.state === "waiting").length, inExam: line.filter(item => item.state === "called").length, seenToday: line.filter(item => item.state === "done").length,
       },
       severeAllergy: severe.slice(0, 5),
-      recentEncounters: encounters.slice(0, 8).map(item => compact({ patientId: item.patient_id, patientName: patients.get(item.patient_id)?.name, date: item.date, reason: item.reason, diagnosis: item.diagnosis_name ? compact({ code: item.diagnosis_code, name: item.diagnosis_name }) : undefined })),
+      recentEncounters: encounters.slice(0, 8).map(item => compact({ patientId: item.patient_id, patientName: patients.get(item.patient_id)?.name, date: item.date, reason: item.reason, diagnosis: item.diagnosis_name ? { name: item.diagnosis_name } : undefined })),
       recentReferrals: refs.slice(0, 4),
       queue: line.filter(item => item.state !== "done" && item.state !== "cancelled").slice(0, 6),
     };
@@ -419,6 +467,7 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
     need(state, patientId);
     const surplus = state.allergies.filter(item => item.patient_id === patientId);
     const updates = [];
+    const additions = [];
     let seq = maxSeq(state.allergies);
     let lastSeq = 0;
     for (const { substance, severity, reaction } of input.items) {
@@ -427,16 +476,18 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
       const index = surplus.findIndex(item => foldAllergen(item.substance) === key);
       if (index === -1) {
         lastSeq = ++seq;
-        await createRecord(client, COLLECTIONS.allergies, { patient_id: patientId, seq: lastSeq, ...changes });
+        additions.push(encodeClinicalRow(COLLECTIONS.allergies, { patient_id: patientId, seq: lastSeq, ...changes }, randomUUID()));
       } else {
         const [existing] = surplus.splice(index, 1);
         lastSeq = existing.seq > lastSeq ? existing.seq : ++seq;
         if (existing.seq !== lastSeq || existing.substance !== substance || existing.severity !== severity || existing.reaction !== reaction) {
-          updates.push({ existing, changes: { ...changes, seq: lastSeq } });
+          const row = encodeClinicalRow(COLLECTIONS.allergies, { patient_id: patientId, seq: lastSeq, ...changes }, existing.resource.id);
+          updates.push({ existing, row });
         }
       }
     }
-    for (const { existing, changes } of updates) await patchRow(state, existing, changes);
+    for (const row of additions) await createRecord(client, COLLECTIONS.allergies, row);
+    for (const { existing, row } of updates) await patchRow(state, existing, row);
     await touch(state, patientId, { no_known_allergies: input.items.length === 0 && input.noKnownAllergies });
     // Keep old allergens until every requested row has been saved.
     for (const item of surplus) {
@@ -450,7 +501,7 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
   async function addCondition(patientId, input, by) {
     const state = await readState(client);
     need(state, patientId);
-    await createRecord(client, COLLECTIONS.conditions, compact({ patient_id: patientId, seq: maxSeq(state.conditions) + 1, code: input.code, name: input.name, since: input.since }));
+    await createClinicalRow(client, COLLECTIONS.conditions, compact({ patient_id: patientId, seq: maxSeq(state.conditions) + 1, name: input.name, since: input.since }));
     await touch(state, patientId);
     await log(by, "condition.add", patientId, input.name);
     return getFrom(await readState(client), patientId);
@@ -484,8 +535,8 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
     if (day < `${patient.birth_year}-01-01`) throw new DomainError("before-birth", 422, { fields: { date: "Ngày khám không được trước năm sinh." } });
     const names = input.prescriptions.map(item => item.name);
     const conflicts = guardAllergy(state, patientId, names, input.overrideAllergy && input.overrideReason);
-    await createRecord(client, COLLECTIONS.encounters, compact({
-      patient_id: patientId, seq: maxSeq(state.encounters) + 1, date: day, reason: input.reason, diagnosis_code: input.diagnosis?.code, diagnosis_name: input.diagnosis?.name,
+    await createClinicalRow(client, COLLECTIONS.encounters, compact({
+      patient_id: patientId, seq: maxSeq(state.encounters) + 1, date: day, reason: input.reason, diagnosis_name: input.diagnosis?.name,
       vitals: json(input.vitals && Object.keys(input.vitals).length ? input.vitals : undefined), notes: input.notes, advice: input.advice,
       prescriptions: json(input.prescriptions.length ? input.prescriptions.map(({ name, dose, ongoing }) => ({ name, dose, ...(ongoing && { ongoing: true }) })) : undefined), by_user: by.username,
     }));
@@ -530,18 +581,71 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
     return getFrom(await readState(client), patientId);
   }
 
-  async function addReferral(patientId, input, by) {
+  let referralWrite = Promise.resolve();
+  function addReferral(patientId, input, by) {
+    const write = referralWrite.then(() => openReferral(patientId, input, by));
+    referralWrite = write.catch(() => {});
+    return write;
+  }
+
+  async function openReferral(patientId, input, by) {
     const state = await readState(client);
-    need(state, patientId);
+    const patient = need(state, patientId);
+    if (!Object.hasOwn(HOSPITALS, input.toFacility)) throw new DomainError("invalid-recipient", 422);
+    const encounter = referralEncounter(state, patientId, clock());
+    if (!encounter) {
+      throw new DomainError("encounter-required", 422, { fields: { _: "Cần ghi lượt khám trước khi chuyển tuyến." } });
+    }
+
+    if (!input.provisionalDiagnosis && !encounter.diagnosis) {
+      throw new DomainError("diagnosis-required", 422, { fields: { provisionalDiagnosis: "Nhập chẩn đoán sơ bộ để gửi hồ sơ." } });
+    }
+
+    const draftKey = keyFor(patientId, by.username, input);
+    const draft = state.referrals.find(item => item.status === "draft" && item.draftKey === draftKey);
     const year = clock().slice(0, 4);
     const last = state.referrals.reduce((top, item) => Math.max(top, Number(item.referral_id.slice(-6)) || 0), 0);
-    const referralId = `CT-${year}-${String(last + 1).padStart(6, "0")}`;
-    await createRecord(client, COLLECTIONS.referrals, compact({
-      referral_id: referralId, patient_id: patientId, issued_at: stamp(), to_facility: input.toFacility, urgency: input.urgency, reason: input.reason,
-      diagnosis_code: input.provisionalDiagnosis?.code, diagnosis_name: input.provisionalDiagnosis?.name, treatment_given: input.treatmentGiven, by_user: by.username, status: "issued",
-    }));
+    const referralId = draft?.referral_id ?? `CT-${year}-${String(last + 1).padStart(6, "0")}`;
+    const oldRow = draft && (await readRecord(client, COLLECTIONS.referrals, draft._coreId)).data;
+    let workflowDefinitionId = oldRow?.workflowDefinitionId;
+    if (!workflowDefinitionId) {
+      try {
+        const { items } = await client.workflowDefinitions();
+        const definition = items.find(item => item.key === "chuyen-tuyen")
+          ?? items.find(item => item.key === "junctura_chuyen_tuyen")
+          ?? items.find(item => item.key === "chuyentuyen");
+        workflowDefinitionId = definition?.id;
+        if (!workflowDefinitionId) throw new Error("missing referral workflow");
+      } catch {
+        throw new DomainError("referral-workflow-unavailable", 503);
+      }
+    }
+    const row = oldRow ?? {
+      ...encodeClinicalRow(COLLECTIONS.referrals, compact({
+        referral_id: referralId, patient_id: patientId, issued_at: stamp(), to_facility: input.toFacility, urgency: input.urgency, reason: input.reason,
+        diagnosis_name: input.provisionalDiagnosis?.name,
+        treatment_given: input.treatmentGiven, by_user: by.username, status: "draft",
+      })),
+      draftKey, encounterId: encounter.resource.id, workflowDefinitionId,
+    };
+    const coreId = draft?._coreId ?? (await createRecord(client, COLLECTIONS.referrals, row)).id;
+    let execution;
+    try {
+      execution = await client.startWorkflow(workflowDefinitionId, {
+        loai: "chuyen-tuyen", ma_ho_so: referralId, ma_benh_nhan: patientId, donViNhan: input.toFacility,
+        ...(patient.subject && { dataSubject: patient.subject }),
+      }, keyFor("clinic", "referral-workflow", coreId));
+      if (typeof execution?.id !== "string" || !execution.id || !Object.hasOwn(FHIR_WORKFLOW_STATUS, execution.status)) {
+        throw new Error("invalid workflow execution");
+      }
+    } catch {
+      throw new DomainError("referral-workflow-unavailable", 503);
+    }
+    await patchRow(state, { _collection: COLLECTIONS.referrals, _coreId: coreId }, {
+      resource: { ...row.resource, status: FHIR_WORKFLOW_STATUS[execution.status] }, workflowId: execution.id,
+    });
     await touch(state, patientId);
-    await log(by, "referral.create", patientId, `${referralId} → ${input.toFacility}`);
+    await log(by, "referral.create", patientId, `${referralId} → ${HOSPITALS[input.toFacility]}`);
     return { referralId, record: getFrom(await readState(client), patientId) };
   }
 
@@ -587,9 +691,10 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
   async function setReferralStatus(patientId, referralId, status, by) {
     const state = await readState(client);
     need(state, patientId);
-    const item = state.referrals.find(referral => referral.referral_id === referralId && referral.patient_id === patientId);
+    const item = state.referrals.find(referral => referral.referral_id === referralId && referral.patient_id === patientId && referral.status !== "draft");
     if (!item) throw new DomainError("referral-not-found", 404);
-    await patchRow(state, item, { status });
+    const fhirStatus = { issued: "active", received: "completed", cancelled: "revoked" }[status];
+    await patchRow(state, item, { resource: { ...item.resource, status: fhirStatus } });
     await touch(state, patientId);
     await log(by, "referral.status", patientId, `${referralId}: ${status}`);
     return getFrom(await readState(client), patientId);
@@ -682,10 +787,12 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
     /** The patient a Junctura subject identifies, or null (people created at this station have no subject). */
     patientIdBySubject: async subject => (await readState(client)).patients.find(patient => patient.subject === subject)?.patient_id ?? null,
     /** The patient record a Junctura subject identifies, from one read of the Core state. */
-    async patientBySubject(subject) {
+    async patientBySubject(subject, slug, input) {
       const state = await readState(client);
       const patientId = state.patients.find(patient => patient.subject === subject)?.patient_id ?? null;
-      return { patientId, patient: patientId ? getFrom(state, patientId) : null };
+      if (!patientId) return { patientId };
+      return { patientId, patient: getFrom(state, patientId),
+        ...(slug === "allergy-list" || slug === "referral-summary" ? { bundle: capabilityBundle(state, patientId, slug, input) } : {}) };
     },
     allergyConflicts: async (patientId, names) => allergyConflictsFrom(await readState(client), patientId, names),
     log,
@@ -695,7 +802,7 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
     /** Raw collections for counts-only reports. */
     async reportSource() {
       const state = await readState(client);
-      return { patients: state.patients, encounters: state.encounters, vaccinations: state.vaccinations, referrals: state.referrals, queue: state.queue };
+      return { patients: state.patients, encounters: state.encounters, vaccinations: state.vaccinations, referrals: state.referrals.filter(item => item.status !== "draft"), queue: state.queue };
     },
     close: () => Promise.resolve(),
   };

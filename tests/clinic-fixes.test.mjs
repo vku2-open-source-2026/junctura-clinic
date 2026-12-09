@@ -150,9 +150,9 @@ test("phone validation rejects invalid characters on registration and updating",
   assert.equal(created.body.phone, "+84912345678");
 });
 
-test("a diagnosis code without a name returns a field error", async () => {
+test("a diagnosis without a name returns a field error", async () => {
   const { call, data } = await setup();
-  const bad = await call("POST", "/api/patients/P0001/encounters", { reason: "Tái khám", diagnosis: { code: "I10" } });
+  const bad = await call("POST", "/api/patients/P0001/encounters", { reason: "Tái khám", diagnosis: {} });
   assert.equal(bad.status, 422);
   assert.match(bad.body.fields.diagnosis, /Chẩn đoán không được để trống/);
   assert.equal((await data.get("P0001")).encounters.length, 2);

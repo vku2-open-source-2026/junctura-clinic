@@ -127,13 +127,13 @@ test("catalog search uses the Health sample catalog and folds diacritics", async
   const app = await startApp({ healthDir });
   t.after(() => app.close());
   const call = api(app);
-  for (const query of ["huyet%20ap", "demo-001"]) {
+  for (const query of ["huyet%20ap", "cao%20do"]) {
     const result = await call(`/api/catalog/diagnoses?q=${query}`);
-    assert.deepEqual(result.body.items, [diagnosis]);
+    assert.deepEqual(result.body.items, [{ name: diagnosis.name }]);
   }
   assert.equal((await call("/api/catalog/medicines?q=amoxi")).body.items[0].name, "Amoxicillin");
   assert.deepEqual((await call("/api/catalog/diagnoses?q=")).body.items, []);
-  assert.equal((await call("/api/catalog/icd10?q=a09")).status, 404);
+  assert.deepEqual((await call("/api/catalog/diagnoses?q=demo-001")).body.items, []);
   assert.equal((await call("/api/catalog/secrets?q=a")).status, 404);
 });
 
@@ -141,7 +141,7 @@ test("reports count without naming anyone, export safe CSV, and need the report 
   const app = await startApp();
   const call = api(app);
   try {
-    await app.data.addEncounter("P0001", { date: "2026-10-30", reason: "Khám", diagnosis: { code: "=1+1", name: "@cmd" }, prescriptions: [] }, staff);
+    await app.data.addEncounter("P0001", { date: "2026-10-30", reason: "Khám", diagnosis: { name: "@cmd" }, prescriptions: [] }, staff);
     const report = await call("/api/reports?from=2026-10-01&to=2026-11-01");
     assert.equal(report.status, 200);
     assert.equal(report.body.totals.encounters, 3);
@@ -151,7 +151,7 @@ test("reports count without naming anyone, export safe CSV, and need the report 
     assert.match(csv.headers.get("content-type"), /text\/csv/);
     assert.match(csv.headers.get("content-disposition"), /bao-cao-chan-doan-2026-10-01-2026-11-01\.csv/);
     assert.ok(csv.body.startsWith("﻿"));
-    assert.ok(csv.body.includes("'=1+1,'@cmd,1"), "cells that look like formulas are neutralised");
+    assert.ok(csv.body.includes("'@cmd,1"), "cells that look like formulas are neutralised");
     assert.equal((await call("/api/reports?from=2026-11-02&to=2026-11-01")).status, 422);
     assert.equal((await call("/api/reports?from=2020-01-01&to=2026-11-01")).body.error, "range-too-long");
     assert.equal((await call("/api/reports.csv?kind=nope")).status, 422);

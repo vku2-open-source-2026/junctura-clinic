@@ -25,9 +25,8 @@ export async function buildReport(data, { from, to, today }) {
   for (const item of source.queue) if (item.state === "done" && inRange(item.day) && byDay.has(item.day)) byDay.get(item.day).queue++;
 
   const diagnoses = [...source.encounters.filter(item => inRange(item.date) && item.diagnosis_name).reduce((groups, item) => {
-    const code = item.diagnosis_code || "—";
-    const key = `${code}\u0000${item.diagnosis_name}`;
-    const found = groups.get(key) ?? { code, name: item.diagnosis_name, count: 0 };
+    const key = item.diagnosis_name;
+    const found = groups.get(key) ?? { name: key, count: 0 };
     found.count++;
     return groups.set(key, found);
   }, new Map()).values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).slice(0, 20);
@@ -80,7 +79,7 @@ const cell = value => {
 };
 const TABLES = {
   daily: [["Ngày", "date"], ["Lượt khám", "encounters"], ["Mũi tiêm", "vaccinations"], ["Phiếu chuyển tuyến", "referrals"], ["Số đã khám", "queue"]],
-  diagnoses: [["Mã bệnh", "code"], ["Chẩn đoán", "name"], ["Số lượt", "count"]],
+  diagnoses: [["Chẩn đoán", "name"], ["Số lượt", "count"]],
   wards: [["Xã/phường", "ward"], ["Lượt khám", "encounters"], ["Số người bệnh", "patients"]],
   ages: [["Nhóm tuổi", "band"], ["Lượt khám", "count"]],
   vaccines: [["Vắc xin", "vaccine"], ["Số mũi", "doses"], ["Số người", "patients"]],

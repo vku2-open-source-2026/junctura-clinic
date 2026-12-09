@@ -36,7 +36,7 @@ export const fixture = {
       },
       {
         subject: "s-2", patientId: "P0002", patientName: "Trần Thị Bình", birthYear: 1975, sex: "female", ward: "Hòa Khánh Bắc",
-        allergies: [], chronicConditions: [], currentMedications: [], encounters: [{ date: "2026-10-30", reason: "Ho", diagnosis: { code: "J06.9", name: "Viêm đường hô hấp trên" } }],
+        allergies: [], chronicConditions: [], currentMedications: [], encounters: [{ date: "2026-10-30", reason: "Ho", diagnosis: { name: "Viêm đường hô hấp trên" } }],
         vaccinations: [
           { vaccine: "Vắc xin cúm mùa", code: "141", date: "2025-09-01", doseNumber: 1 },
           { vaccine: "Vắc xin viêm gan B", code: "43", date: "2026-10-10", doseNumber: 1 },
@@ -44,7 +44,7 @@ export const fixture = {
         ],
       },
     ],
-    referrals: [{ referralId: "CT-1", subject: "s-1", issuedAt: "2026-10-28T08:00:00.000Z", toFacility: "Bệnh viện", urgency: "urgent", reason: "Đau ngực", fromFacility: "Trạm Y tế thử nghiệm" }],
+    referrals: [{ referralId: "CT-1", subject: "s-1", issuedAt: "2026-10-28T08:00:00.000Z", toFacility: "Bệnh viện", urgency: "urgent", reason: "Đau ngực", provisionalDiagnosis: { name: "Đau ngực" }, fromFacility: "Trạm Y tế thử nghiệm" }],
   },
   accounts: {
     users: [
@@ -82,6 +82,14 @@ export function createFakeCore({ pageSize = 100 } = {}) {
   async function request(path, { method = "GET", json, ifMatch, idempotencyKey } = {}) {
     requests.push({ path, method, ifMatch, idempotencyKey, json });
     const url = new URL(path, "http://core.test");
+    if (path === "/v1/workflows/definitions") {
+      return respond({ items: [{ id: "transfer-definition", key: "junctura_chuyen_tuyen" }] });
+    }
+    if (path === "/v1/workflows/executions" && method === "POST") {
+      if (!idempotencyKey || json.definitionId !== "transfer-definition") throw failure(400, "invalid_execution");
+      if (!receipts.has(idempotencyKey)) receipts.set(idempotencyKey, { id: randomUUID(), status: "running" });
+      return respond(receipts.get(idempotencyKey), 201);
+    }
     if (method === "PUT" && url.pathname.startsWith("/v2/data-schemas/")) {
       const collection = decodeURIComponent(url.pathname.slice("/v2/data-schemas/".length));
       // The same required policy fields as Core's parseCollectionSchema.
@@ -145,6 +153,10 @@ export function createFakeCore({ pageSize = 100 } = {}) {
   return {
     requests,
     schemas,
+    async workflowDefinitions() { return (await this.request("/v1/workflows/definitions")).json(); },
+    async startWorkflow(definitionId, input, idempotencyKey) {
+      return (await this.request("/v1/workflows/executions", { method: "POST", json: { definitionId, input }, idempotencyKey })).json();
+    },
     records: collection => collectionOf(collection),
     createRecord: async (collection, data) => {
       const response = await request(`/v2/data/${collection}`, { method: "POST", json: { data }, idempotencyKey: randomUUID() });

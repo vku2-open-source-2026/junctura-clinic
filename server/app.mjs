@@ -3,6 +3,7 @@
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { extname, join, normalize, sep } from "node:path";
 import { createCatalogSearch } from "./catalog.mjs";
+import { HOSPITALS } from "./clinical-fhir.mjs";
 import { DomainError } from "./data.mjs";
 import { AuthError } from "./jwt.mjs";
 import { REPORT_KINDS, buildReport, reportCsv } from "./reports.mjs";
@@ -35,7 +36,8 @@ function callOf({ id, at, patientId, patientName, detail }) {
 const SEVERITY = ["mild", "moderate", "severe"];
 const URGENCY = ["routine", "urgent", "emergency"];
 
-const diagnosis = label => object({ code: text("Mã bệnh", { max: 12, required: false }), name: text(label, { min: 2, max: 120 }) });
+const strict = { strict: true };
+const diagnosis = label => object({ name: text(label, { min: 2, max: 120 }) }, strict);
 const override = { overrideAllergy: bool, overrideReason: text("Lý do kê thuốc dù có cảnh báo dị ứng", { min: 5, max: 200, required: false }) };
 const needReason = input => {
   if (input.overrideAllergy && !input.overrideReason) throw new ValidationError({ overrideReason: "Nhập lý do kê thuốc dù có cảnh báo dị ứng." });
@@ -110,11 +112,11 @@ export function createApp({ config, data, verifier, summarizer }) {
     vitals: object({
       temperatureC: decimal("Nhiệt độ", 30, 45), pulse: integer("Mạch", 20, 250, { required: false }), systolic: integer("Huyết áp tâm thu", 50, 260, { required: false }),
       diastolic: integer("Huyết áp tâm trương", 30, 160, { required: false }), spo2: integer("SpO2", 50, 100, { required: false }), weightKg: decimal("Cân nặng", 0.5, 300),
-    }),
+    }, strict),
     diagnosis: diagnosis("Chẩn đoán"),
     notes: text("Ghi chú khám", { max: 2000, required: false }),
     advice: text("Dặn dò", { max: 1000, required: false }),
-    prescriptions: list("Thuốc kê", { name: text("Tên thuốc", { min: 2, max: 80 }), dose: text("Liều dùng", { max: 80 }), ongoing: bool }, { max: 10 }),
+    prescriptions: list("Thuốc kê", { name: text("Tên thuốc", { min: 2, max: 80 }), dose: text("Liều dùng", { max: 80 }), ongoing: bool }, { max: 10, ...strict }),
     queueId: v => integer("Số thứ tự", 1, 1e9, { required: false })(v),
     ...override,
   });
@@ -254,14 +256,14 @@ export function createApp({ config, data, verifier, summarizer }) {
         need(user, "exam");
         const input = check(body, {
           noKnownAllergies: bool,
-          items: list("Dị ứng", { substance: text("Chất gây dị ứng", { min: 2, max: 80 }), severity: oneOf("mức độ", SEVERITY), reaction: text("Phản ứng", { min: 2, max: 160 }) }, { max: 20 }),
-        });
+          items: list("Dị ứng", { substance: text("Chất gây dị ứng", { min: 2, max: 80 }), severity: oneOf("mức độ", SEVERITY), reaction: text("Phản ứng", { min: 2, max: 160 }) }, { max: 20, ...strict }),
+        }, strict);
         return [200, await data.setAllergies(id, input, user)];
       }
       if (method !== "POST") return [405, { error: "method-not-allowed" }];
       if (part === "conditions") {
         need(user, "exam");
-        return [201, await data.addCondition(id, check(body, { code: text("Mã bệnh", { max: 12, required: false }), name: text("Tên bệnh", { min: 2, max: 120 }), since: future("Ngày bắt đầu", true) }), user)];
+        return [201, await data.addCondition(id, check(body, { name: text("Tên bệnh", { min: 2, max: 120 }), since: future("Ngày bắt đầu", true) }, strict), user)];
       }
       if (part === "medications") {
         need(user, "exam");
@@ -270,7 +272,7 @@ export function createApp({ config, data, verifier, summarizer }) {
       }
       if (part === "encounters") {
         need(user, "exam");
-        return [201, await data.addEncounter(id, needReason(check(body, encounterRules())), user)];
+        return [201, await data.addEncounter(id, needReason(check(body, encounterRules(), strict)), user)];
       }
       if (part === "vaccinations") {
         need(user, "vaccinate");
@@ -278,9 +280,9 @@ export function createApp({ config, data, verifier, summarizer }) {
       }
       need(user, "refer");
       const input = check(body, {
-        toFacility: text("Nơi nhận", { min: 2, max: 100 }), urgency: oneOf("mức độ", URGENCY), reason: text("Lý do chuyển tuyến", { min: 5, max: 500 }),
+        toFacility: oneOf("nơi nhận", Object.keys(HOSPITALS)), urgency: oneOf("mức độ", URGENCY), reason: text("Lý do chuyển tuyến", { min: 5, max: 500 }),
         provisionalDiagnosis: diagnosis("Chẩn đoán sơ bộ"), treatmentGiven: text("Xử trí đã làm", { max: 500, required: false }),
-      });
+      }, strict);
       return [201, await data.addReferral(id, input, user)];
     }
     if ((match = /^\/api\/patients\/([A-Za-z0-9-]{1,32})\/medications\/(\d+)\/stop$/.exec(path)) && method === "POST") {

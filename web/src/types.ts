@@ -16,7 +16,7 @@ export interface PatientSummary {
   allergyState: Extract<AllergyState, "recorded" | "none-known" | "not-recorded">; allergyCount: number; severeAllergy: boolean; lastVisit: string | null;
 }
 
-export interface Diagnosis { code?: string; name: string }
+export interface Diagnosis { name: string }
 export interface VaccineDue { vaccine: string; code: string; nextDose: number; due: string; state: "overdue" | "soon"; daysLate: number }
 export interface Referral {
   coreId?: string;
@@ -37,7 +37,7 @@ export interface PatientRecord {
   phone?: string; insuranceNo?: string;
   allergyState: "recorded" | "none-known" | "not-recorded";
   allergies: { substance: string; severity: Severity; reaction: string }[];
-  chronicConditions: { id: number; code?: string; name: string; since: string }[];
+  chronicConditions: { id: number; name: string; since: string }[];
   currentMedications: { id: number; name: string; dose: string; since: string }[];
   encounters: Encounter[];
   vaccinations: { vaccine: string; code: string; date: string; doseNumber: number; lot?: string }[];
@@ -67,12 +67,12 @@ export interface AuditEntry { id: number; at: string; username: string; displayN
 export interface JunctureCall { id: number; at: string; capability?: string; purpose?: string; emergency: boolean; outcome?: string; patientId?: string; patientName?: string }
 export interface StationSettings { aiSummary: boolean; aiModel: boolean; aiConfigured: boolean }
 export interface Station { id: string; name: string }
-export interface CatalogItem { code?: string; name: string; dose?: string; group?: string }
+export interface CatalogItem { name: string; dose?: string; group?: string }
 export interface Report {
   from: string; to: string;
   totals: { encounters: number; vaccinations: number; referrals: number; queue: number; patients: number };
   daily: { date: string; encounters: number; vaccinations: number; referrals: number; queue: number }[];
-  diagnoses: { code: string; name: string; count: number }[];
+  diagnoses: { name: string; count: number }[];
   wards: { ward: string; encounters: number; patients: number }[];
   ages: { band: string; count: number }[];
   vaccines: { vaccine: string; doses: number; patients: number }[];

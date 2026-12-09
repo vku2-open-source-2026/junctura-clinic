@@ -22,17 +22,15 @@ export function useCatalog(kind: "diagnoses" | "medicines", query: string): Cata
   return items;
 }
 
-/** Diagnosis name with sample diagnosis suggestions; choosing a suggestion also fills the code. The code can still be typed by hand. */
-export function DiagnosisInputs({ code, name, onChange, error, nameLabel = "Chẩn đoán" }: { code: string; name: string; onChange: (value: { code: string; name: string }) => void; error?: string; nameLabel?: string }) {
+export function DiagnosisInputs({ name, onChange, error, nameLabel = "Chẩn đoán" }: { name: string; onChange: (name: string) => void; error?: string; nameLabel?: string }) {
   const listId = useId();
   const items = useCatalog("diagnoses", name);
   return (
-    <div className="grid gap-3 sm:grid-cols-[8rem_1fr]">
-      <TextField label="Mã bệnh" hint="Mã mẫu hoặc nhập tay" value={code} onChange={event => onChange({ code: event.target.value, name })} />
-      <TextField label={nameLabel} hint="Gõ tên hoặc mã trong danh mục chẩn đoán mẫu" value={name} list={listId} autoComplete="off" error={error}
-        onChange={event => { const picked = items.find(item => item.name === event.target.value); onChange({ code: picked?.code ?? code, name: event.target.value }); }} />
-      <datalist id={listId}>{items.map(item => <option key={item.code} value={item.name}>{item.code}</option>)}</datalist>
-    </div>
+    <>
+      <TextField label={nameLabel} hint="Gõ tên chẩn đoán" value={name} list={listId} autoComplete="off" error={error}
+        onChange={event => onChange(event.target.value)} />
+      <datalist id={listId}>{items.map(item => <option key={item.name} value={item.name} />)}</datalist>
+    </>
   );
 }
 

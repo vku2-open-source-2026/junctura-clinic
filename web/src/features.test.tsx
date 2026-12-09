@@ -33,7 +33,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); history.replaceState(null, "", 
 const report: Report = {
   from: "2026-10-01", to: "2026-10-31", totals: { encounters: 12, vaccinations: 5, referrals: 2, queue: 9, patients: 10 },
   daily: [{ date: "2026-10-28", encounters: 3, vaccinations: 1, referrals: 0, queue: 2 }],
-  diagnoses: [{ code: "I10", name: "Tăng huyết áp vô căn", count: 4 }], wards: [{ ward: "Hòa Khánh Bắc", encounters: 7, patients: 6 }],
+  diagnoses: [{ name: "Tăng huyết áp vô căn", count: 4 }], wards: [{ ward: "Hòa Khánh Bắc", encounters: 7, patients: 6 }],
   ages: [{ band: "18–59 tuổi", count: 8 }], vaccines: [{ vaccine: "Vắc xin cúm mùa", doses: 3, patients: 3 }],
 };
 

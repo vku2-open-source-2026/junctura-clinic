@@ -72,7 +72,7 @@ test("an exam is saved with vitals, prescriptions and closes the queue entry", a
 
     const exam = await call(app, "POST", "/api/patients/P0002/encounters", {
       reason: "Ho kéo dài 2 tuần", vitals: { temperatureC: "37,5", pulse: 88, systolic: 120, diastolic: 80, spo2: 97, weightKg: 54 },
-      diagnosis: { code: "J20", name: "Viêm phế quản cấp" }, notes: "Phổi thông khí đều", advice: "Uống đủ nước, tái khám sau 5 ngày",
+      diagnosis: { name: "Viêm phế quản cấp" }, notes: "Phổi thông khí đều", advice: "Uống đủ nước, tái khám sau 5 ngày",
       prescriptions: [{ name: "Amlodipin", dose: "5 mg x 1 lần/ngày", ongoing: true }, { name: "Paracetamol", dose: "500 mg khi sốt" }], queueId: queued.body.id,
     });
     assert.equal(exam.status, 201);
@@ -134,7 +134,7 @@ test("allergies: a list, 'no known allergies' and back to not recorded", async (
 
 test("chronic conditions and long-term medicines can be added and stopped", async () => {
   await withApp(async app => {
-    const condition = await call(app, "POST", "/api/patients/P0002/conditions", { code: "I10", name: "Tăng huyết áp vô căn", since: "2026-10-01" });
+    const condition = await call(app, "POST", "/api/patients/P0002/conditions", { name: "Tăng huyết áp vô căn", since: "2026-10-01" });
     assert.equal(condition.body.chronicConditions[0].name, "Tăng huyết áp vô căn");
     const medicine = await call(app, "POST", "/api/patients/P0002/medications", { name: "Amlodipin", dose: "5 mg x 1 lần/ngày" });
     assert.equal(medicine.status, 201);
@@ -166,11 +166,18 @@ test("referrals get the next number and appear in the list", async () => {
     const bad = await call(app, "POST", "/api/patients/P0002/referrals", { toFacility: "", urgency: "now", reason: "x" });
     assert.equal(bad.status, 422);
     const made = await call(app, "POST", "/api/patients/P0002/referrals", {
-      toFacility: "Bệnh viện", urgency: "urgent", reason: "Ho ra máu, cần chụp phổi", provisionalDiagnosis: { code: "R04.2", name: "Ho ra máu" }, treatmentGiven: "Cho nằm nghỉ, theo dõi mạch",
+      toFacility: "benh-vien-b", urgency: "urgent", reason: "Ho ra máu, cần chụp phổi", provisionalDiagnosis: { name: "Ho ra máu" }, treatmentGiven: "Cho nằm nghỉ, theo dõi mạch",
     });
     assert.equal(made.status, 201);
     assert.match(made.body.referralId, /^CT-2026-\d{6}$/);
     assert.equal(made.body.record.referrals.at(-1).provisionalDiagnosis.name, "Ho ra máu");
+    assert.equal(made.body.record.referrals.at(-1).toFacility, "Bệnh viện B");
+    const request = app.client.requests.find(request => request.path === "/v1/workflows/executions");
+    assert.equal(request.json.input.donViNhan, "benh-vien-b");
+    assert.equal(request.json.input.ma_ho_so, made.body.referralId);
+    assert.equal(request.json.input.dataSubject, "s-2");
+    const saved = app.client.records("clinic_referrals").find(row => row.data.resource.id === made.body.referralId);
+    assert.deepEqual(saved.data.resource.performer, [{ reference: "Organization/benh-vien-b" }]);
     const list = (await call(app, "GET", "/api/referrals")).body.referrals;
     assert.deepEqual(list.map(item => item.patientId), ["P0002", "P0001"]);
   });
