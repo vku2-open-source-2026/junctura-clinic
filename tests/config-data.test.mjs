@@ -111,7 +111,10 @@ test("the shared synthetic dataset loads when junctura-health is available", { s
       assert.equal(status, 200);
       assert.deepEqual(validateValue(getContract(slug).outputSchema, result.output), []);
       const resources = result.output.entry.map(item => item.resource);
-      assert.deepEqual(resources.find(item => item.resourceType === "Patient"), { id: patientId, resourceType: "Patient" });
+      const { name, gender, birthDate, ...patient } = resources.find(item => item.resourceType === "Patient");
+      assert.deepEqual(patient, { id: patientId, resourceType: "Patient" });
+      if (slug === "referral-summary") assert.ok(name?.[0]?.text && gender && birthDate);
+      else assert.deepEqual([name, gender, birthDate], [undefined, undefined, undefined]);
       if (slug === "allergy-list") assert.deepEqual(resources[1].code, { text: substance });
       else {
         assert.equal(resources[0].id, referralId);
