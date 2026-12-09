@@ -9,6 +9,8 @@ Tài liệu này ghi lại mọi thay đổi đáng chú ý của Junctura Clini
 
 ## Unreleased
 
+- Register Core-compatible FHIR collection schemas after upgrading existing clinical records in place.
+
 - Upgrade health contracts to 3.0.0, store diagnoses and allergens as FHIR text, and check prescriptions against registry drug groups.
 
 - Store clinical data as validated FHIR R4 resources, provide FHIR referral and allergy bundles, and route referrals to the selected hospital.

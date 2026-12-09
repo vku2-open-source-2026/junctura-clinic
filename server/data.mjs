@@ -44,10 +44,10 @@ const integer = (extra = {}) => ({ type: "integer", ...extra });
 const boolean = (extra = {}) => ({ type: "boolean", ...extra });
 const object = properties => ({ type: "object", properties });
 const clinicalSchema = (collection, fields) => ({
-  ...object({ ...fields, ...clinicalProperties(collection) }), required: ["resource"], additionalProperties: false,
+  ...object({ ...fields, ...clinicalProperties(collection) }), required: ["resource"],
 });
 
-/** Desired-state schemas registered before the first read or write of each collection. */
+/** Desired-state schemas registered at startup after upgrading legacy clinical rows. */
 export const SCHEMAS = Object.freeze({
   [COLLECTIONS.meta]: object({ key: text({ minLength: 1 }), value: text() }),
   [COLLECTIONS.staff]: object({
@@ -189,8 +189,9 @@ export async function seedClinicData({ client, clinic, accounts, today, now = ()
  */
 export async function createClinicData({ client, clinic, accounts, today, now = () => new Date(), seed = true } = {}) {
   if (!client) throw new TypeError("a Junctura client is required");
-  await registerSchemas(client);
+  // Core checks every existing row on PUT. The flat schemas allow the FHIR fields during migration.
   await migrateClinicalRows(client);
+  await registerSchemas(client);
   if (seed && (clinic || accounts)) await seedClinicData({ client, clinic, accounts, today, now });
 
   const state = await readState(client);

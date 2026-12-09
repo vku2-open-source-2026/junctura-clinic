@@ -20,11 +20,21 @@ const profiles = {
 };
 
 export const clinicalCollections = Object.keys(profiles);
+
+// The FHIR profiles use keywords and regular expressions outside the collection schema dialect.
+function collectionNode({ type, properties, items, required, enum: choices, pattern }) {
+  return {
+    type,
+    ...(properties && { properties: Object.fromEntries(Object.entries(properties).map(([key, node]) => [key, collectionNode(node)])) }),
+    ...(items && { items: collectionNode(items) }),
+    ...(required?.length && { required }),
+    ...(choices && { enum: choices }),
+    ...(pattern === "^[A-Za-z0-9\\-\\.]{1,64}$" && { pattern: "^[A-Za-z0-9.-]{1,64}$" }),
+  };
+}
+
 export const clinicalProperties = collection => Object.fromEntries(
-  Object.entries(profiles[collection]).map(([field, profile]) => {
-    const { $schema, $id, ...schema } = getProfile(profile);
-    return [field, schema];
-  }),
+  Object.entries(profiles[collection]).map(([field, profile]) => [field, collectionNode(getProfile(profile))]),
 );
 
 export function validateClinicalWrite(collection, row) {
