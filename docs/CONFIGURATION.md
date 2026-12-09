@@ -41,3 +41,9 @@ Khi chạy bản đóng gói, máy chủ HTTP của Node.js phục vụ API và 
 Xem phiên bản Node.js trong [.node-version](../.node-version). npm dùng hai lockfile riêng, một cho máy chủ và một cho giao diện. Khi tạo dữ liệu mẫu, Health điều chỉnh các mốc ngày theo ngày nạp demo.
 
 Xem phiên bản mã nguồn Clinic trong [package.json](../package.json). Dựa vào [manifest Suite](https://github.com/vku2-open-source-2026/junctura-health/blob/main/suite.json) để chọn các phiên bản tương thích cho cả bộ. Cách chạy bằng Docker hoặc dùng bản phát hành có trong [hướng dẫn demo](DEMO.md).
+
+## Nâng cấp dữ liệu khám sang FHIR
+
+Trước khi nâng cấp tenant đang hoạt động, dừng các phiên bản Clinic cũ đang ghi dữ liệu và lưu bản sao dữ liệu. Lần khởi động đầu tiên chuyển từng bản ghi phẳng trong `clinic_allergies`, `clinic_conditions`, `clinic_encounters` và `clinic_referrals` sang FHIR tại chỗ, giữ nguyên tên collection và ID của bản ghi. Clinic bỏ qua các bản ghi đã chuyển xong khi khởi động lại và dùng `PATCH` để cập nhật từng bản ghi qua ETag.
+
+Core trả `409 resource_conflict` nếu bản ghi hiện có vi phạm schema mới. Schema phẳng cũ không có trường bắt buộc và Core chấp nhận các trường chưa khai báo, nên Clinic có thể chuyển bản ghi trước rồi mới đăng ký schema yêu cầu `resource`. Sau khi chuyển đổi, schema Core vẫn giữ kiểu, trường bắt buộc, enum và mẫu ID FHIR. Clinic kiểm tra toàn bộ hồ sơ FHIR trước khi ghi, gồm trường lạ, số phần tử tối thiểu và các mẫu chuỗi FHIR còn lại.

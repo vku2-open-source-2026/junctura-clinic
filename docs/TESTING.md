@@ -27,3 +27,5 @@ npm run web:install
 Đặt checkout Health ở `../junctura-health` hoặc trỏ `JUNCTURA_HEALTH_DIR` tới checkout đó. Bộ kiểm thử dữ liệu mẫu dùng dữ liệu giả lập của Health. Các bài kiểm thử máy chủ dùng Core giả lập. Xem [manifest Suite](https://github.com/vku2-open-source-2026/junctura-health/blob/main/suite.json) để chọn phiên bản tương ứng.
 
 Dùng [hướng dẫn demo](DEMO.md) để kiểm tra các luồng với Core thật, gồm đăng nhập, cấp số qua điện thoại và bàn giao phiếu.
+
+`npm test` dùng mã Core để kiểm tra schema đăng ký và cấu trúc yêu cầu ghi mẫu. Đặt checkout Core ở `../junctura-dxos` hoặc trỏ `JUNCTURA_DXOS_DIR` tới checkout đó. Khi thiếu checkout, bài kiểm thử này báo bỏ qua, kể cả trên CI. Bước này chạy ngoại tuyến và không cần chạy máy chủ hay PostgreSQL.

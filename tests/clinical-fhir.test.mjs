@@ -30,6 +30,23 @@ test("startup converts legacy clinical rows in place and preserves diagnosis tex
     patient_id: "P0001", seq: 50, date: "2026-11-01", reason: "Đau ngực",
     diagnosis_code: "legacy-code", diagnosis_name: "Đau ngực", notes: "Tái khám sau một tuần",
   });
+  for (const [collection, fields] of [
+    [COLLECTIONS.allergies, { seq: 50, substance: "Latex", severity: "mild", reaction: "Phát ban" }],
+    [COLLECTIONS.conditions, { seq: 50, name: "Tăng huyết áp" }],
+    [COLLECTIONS.referrals, { referral_id: "CT-LEGACY", to_facility: "Bệnh viện A", urgency: "routine", reason: "Theo dõi" }],
+  ]) await client.createRecord(collection, { patient_id: "P0001", ...fields });
+
+  const request = client.request;
+  client.request = async (path, options) => {
+    if (options?.method === "PUT" && options.json.schema.required?.includes("resource")) {
+      const collection = path.split("/").at(-1);
+      // Core rejects a schema change if any existing row lacks a newly required field.
+      if (client.records(collection).some(({ data }) => !Object.hasOwn(data, "resource"))) {
+        return new Response(null, { status: 409 });
+      }
+    }
+    return request(path, options);
+  };
   for (let run = 0; run < 2; run++) {
     const clinic = await buildClinicData({ client, ...fixture, today: TODAY });
     const record = await clinic.get("P0001");
