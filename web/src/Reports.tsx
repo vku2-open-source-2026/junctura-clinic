@@ -61,8 +61,8 @@ export function Reports() {
               </Card>
               <div className="grid gap-5 lg:grid-cols-2">
                 <Card title="Chẩn đoán thường gặp" actions={csv("diagnoses")}>
-                  <DataTable caption="Chẩn đoán thường gặp" rows={report.diagnoses} rowKey={row => `${row.code}-${row.name}`} empty="Chưa có chẩn đoán trong khoảng này."
-                    columns={[{ key: "code", header: "Mã" }, { key: "name", header: "Chẩn đoán", sortValue: row => row.name }, { key: "count", header: "Số lượt", sortValue: row => row.count }]} />
+                  <DataTable caption="Chẩn đoán thường gặp" rows={report.diagnoses} rowKey={row => row.name} empty="Chưa có chẩn đoán trong khoảng này."
+                    columns={[{ key: "name", header: "Chẩn đoán", sortValue: row => row.name }, { key: "count", header: "Số lượt", sortValue: row => row.count }]} />
                 </Card>
                 <Card title="Theo xã/phường" actions={csv("wards")}>
                   <DataTable caption="Theo xã/phường" rows={report.wards} rowKey={row => row.ward} empty="Chưa có lượt khám."

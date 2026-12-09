@@ -23,7 +23,7 @@ export async function seedFromHealthDir({ healthDir, client, today = localDay(),
     const diagnosis = resources.find(item => item.resourceType === "Condition");
     const referral = resources.find(item => item.resourceType === "ServiceRequest" && item.requester.reference === CLINIC_ORGANIZATION);
     const visit = patient.encounters.find(item => item.date === encounter.period.start);
-    const provisionalDiagnosis = { code: diagnosis.code.coding[0].code, name: diagnosis.code.text };
+    const provisionalDiagnosis = { name: diagnosis.code.text };
     visit.diagnosis = provisionalDiagnosis;
     const referralFields = {
       toFacility: referral.performer[0].reference.slice("Organization/".length),

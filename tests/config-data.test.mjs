@@ -82,11 +82,14 @@ test("the shared synthetic dataset loads when junctura-health is available", { s
   assert.equal(an.allergies[0].substance, "Penicillin");
   assert.equal(an.allergies[0].severity, "severe");
   assert.equal("subject" in an, false);
+  assert.deepEqual(await data.allergyConflicts("P0001", ["Amoxicillin"]), [
+    { medicine: "Amoxicillin", allergen: "Penicillin", severity: "severe" },
+  ]);
   const { loadData } = await import(pathToFileURL(join(healthDir, "seed/generate.mjs")).href);
   const { patients } = loadData("clinic.json");
-  for (const [patientId, referralId, atc, icd] of [
-    ["P0001", "CT-2026-000123", "J01C", "R07.4"],
-    ["P0002", "CT-BINH-CHUYEN-TUYEN", "N02BA01", "J45.9"],
+  for (const [patientId, referralId, substance] of [
+    ["P0001", "CT-2026-000123", "Penicillin"],
+    ["P0002", "CT-BINH-CHUYEN-TUYEN", "Aspirin"],
   ]) {
     const dataSubject = patients.find(item => item.patientId === patientId).subject;
     for (const [slug, purpose, input] of [
@@ -109,10 +112,12 @@ test("the shared synthetic dataset loads when junctura-health is available", { s
       assert.deepEqual(validateValue(getContract(slug).outputSchema, result.output), []);
       const resources = result.output.entry.map(item => item.resource);
       assert.deepEqual(resources.find(item => item.resourceType === "Patient"), { id: patientId, resourceType: "Patient" });
-      if (slug === "allergy-list") assert.equal(resources[1].code.coding[0].code, atc);
+      if (slug === "allergy-list") assert.deepEqual(resources[1].code, { text: substance });
       else {
         assert.equal(resources[0].id, referralId);
-        assert.equal(resources[1].code.coding[0].code, icd);
+        const referral = (await data.get(patientId)).referrals.find(item => item.referralId === referralId);
+        assert.deepEqual(resources[1].code, { text: referral.provisionalDiagnosis.name });
+        assert.deepEqual(resources[0].reasonCode, [{ text: referral.reason }]);
       }
     }
   }

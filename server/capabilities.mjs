@@ -16,7 +16,7 @@ const SERVICE = Object.freeze({ username: "junctura", displayName: "Junctura" })
 /** 0.3 renamed the request context field to `exceptionalAccess`; Core seals both as `emergency`. */
 const emergencyOf = context => context?.emergency === true || context?.exceptionalAccess === true;
 
-const diagnosisOf = value => (value ? { code: value.code ?? "", name: value.name } : { ...NO_DIAGNOSIS });
+const diagnosisOf = value => (value ? { code: "", name: value.name } : { ...NO_DIAGNOSIS });
 const pick = (item, keys) => Object.fromEntries(keys.map(key => [key, item[key]]));
 
 /** Projections from a Clinic record to each contract's output. Missing required text becomes an honest placeholder. */
@@ -26,7 +26,7 @@ const PROJECTIONS = {
     patientName: record.patientName, birthYear: record.birthYear, sex: record.sex,
     allergies: record.allergies.map(item => pick(item, ["substance", "severity", "reaction"])),
     allergyState: record.allergyState,
-    chronicConditions: (record.chronicConditions ?? []).map(item => ({ code: item.code ?? "", name: item.name, since: item.since })),
+    chronicConditions: (record.chronicConditions ?? []).map(item => ({ code: "", name: item.name, since: item.since })),
     currentMedications: (record.currentMedications ?? []).map(item => pick(item, ["name", "dose", "since"])),
     recentEncounters: record.encounters.slice(-3).reverse().map(item => ({ date: item.date, reason: item.reason, diagnosis: diagnosisOf(item.diagnosis) })),
     updatedAt: record.updatedAt ?? now,

@@ -6,15 +6,13 @@ import { findAllergyConflicts } from "../server/allergy-rules.mjs";
 import { buildClinicData, COLLECTIONS } from "../server/data.mjs";
 import { createFakeCore, fixture, TODAY } from "./helpers.mjs";
 
-test("allergy rules match by folded name and use the shared medicine classes", () => {
+test("allergy rules match by folded name and use the registry drug groups", () => {
   const cases = [
     ["Amoxicillin 500mg", "Penicillin", true],
     ["Amoxicillin + acid clavulanic", "Penicillin", true],
-    ["Ibuprofen", "Aspirin", true],
-    ["Aspirin", "Ibuprofen", true],
-    ["Cotrimoxazol", "Sulfamid", true],
-    ["Cotrimoxazol", "SULFAMID", true],
-    ["Cotrimoxazol", "Sülfamid", true],
+    ["Amoxicillin", "PÉNICILLIN", true],
+    ["Aspirin", "salicylate", true],
+    ["Ibuprofen", "Aspirin", false],
     ["Paracetamol", "Penicillin", false],
     ["Ib", "Ibuprofen", false],
     ["Ibuprofen", "Ib", false],
@@ -27,7 +25,7 @@ test("allergy rules match by folded name and use the shared medicine classes", (
   }
 });
 
-test("Clinic conflict lookup and both prescribing paths use the shared classes", async () => {
+test("Clinic conflict lookup and both prescribing paths use registry drug groups", async () => {
   const data = await buildClinicData({ client: createFakeCore(), ...fixture, today: TODAY });
   const medicine = "Amoxicillin 500mg";
   const conflicts = [{ medicine, allergen: "Penicillin", severity: "severe" }];

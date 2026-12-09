@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
 import test from "node:test";
-import { validateResource } from "@junctura/health-fhir";
+import { validateResource } from "@junctura/health-contracts/fhir";
 import { COLLECTIONS, buildClinicData } from "../server/data.mjs";
 import { createRecord, patchRecord, readRecord } from "../server/records.mjs";
 import { TODAY, createFakeCore, fixture } from "./helpers.mjs";
@@ -24,17 +24,17 @@ test("clinical writes reject unknown, unselected and malformed FHIR fields befor
   assert.equal(client.requests.length, before);
 });
 
-test("startup converts legacy clinical rows in place and preserves their API values", async () => {
+test("startup converts legacy clinical rows in place and preserves diagnosis text and notes", async () => {
   const client = createFakeCore();
   const legacy = await client.createRecord(COLLECTIONS.encounters, {
     patient_id: "P0001", seq: 50, date: "2026-11-01", reason: "Đau ngực",
-    diagnosis_code: "R07.4", diagnosis_name: "Đau ngực", notes: "Tái khám sau một tuần",
+    diagnosis_code: "legacy-code", diagnosis_name: "Đau ngực", notes: "Tái khám sau một tuần",
   });
   for (let run = 0; run < 2; run++) {
     const clinic = await buildClinicData({ client, ...fixture, today: TODAY });
     const record = await clinic.get("P0001");
     assert.deepEqual(record.encounters.at(-1), {
-      date: "2026-11-01", reason: "Đau ngực", diagnosis: { code: "R07.4", name: "Đau ngực" },
+      date: "2026-11-01", reason: "Đau ngực", diagnosis: { name: "Đau ngực" },
       notes: "Tái khám sau một tuần",
     });
   }
@@ -42,6 +42,17 @@ test("startup converts legacy clinical rows in place and preserves their API val
   assert.deepEqual(validateResource("encounter.referral-summary", data.resource), []);
   assert.deepEqual(validateResource("condition.referral-summary", data.diagnosis), []);
   assert.equal(Object.hasOwn(data, "diagnosis_code"), false);
+  assert.deepEqual(data.diagnosis.code, { text: "Đau ngực" });
+
+  const encoded = await readRecord(client, COLLECTIONS.encounters, legacy.id);
+  await client.request(`/v2/data/${COLLECTIONS.encounters}/${legacy.id}`, {
+    method: "PATCH", ifMatch: encoded.etag, json: { data: {
+      ...encoded.data, enteredCode: "legacy-code",
+      diagnosis: { ...data.diagnosis, code: { ...data.diagnosis.code, coding: [{ system: "urn:legacy", code: "legacy-code" }] } },
+    } },
+  });
+  await buildClinicData({ client, ...fixture, today: TODAY });
+  assert.deepEqual((await client.getRecord(COLLECTIONS.encounters, legacy.id)).data, data);
 });
 
 test("a workflow retry reuses the same referral and sends Hospital B as recipient", async () => {

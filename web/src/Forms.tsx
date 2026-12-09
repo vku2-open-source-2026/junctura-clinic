@@ -240,7 +240,7 @@ export function DemographicsDialog({ record, open, onClose, onSaved }: { record:
 // ---------------------------------------------------------------- exam
 
 interface PrescriptionRow { name: string; dose: string; ongoing: boolean }
-const EMPTY_EXAM = { reason: "", temperatureC: "", pulse: "", systolic: "", diastolic: "", spo2: "", weightKg: "", diagnosisCode: "", diagnosisName: "", notes: "", advice: "" };
+const EMPTY_EXAM = { reason: "", temperatureC: "", pulse: "", systolic: "", diastolic: "", spo2: "", weightKg: "", diagnosisName: "", notes: "", advice: "" };
 
 export function ExamDialog({ record, queueId, open, onClose, onSaved }: { record: PatientRecord; queueId?: number; open: boolean; onClose: () => void; onSaved: (record: PatientRecord) => void }) {
   const { settings } = useSession();
@@ -264,7 +264,7 @@ export function ExamDialog({ record, queueId, open, onClose, onSaved }: { record
     () => addEncounter(settings, record.patientId, {
       reason: form.reason,
       vitals: only({ temperatureC: form.temperatureC, pulse: form.pulse, systolic: form.systolic, diastolic: form.diastolic, spo2: form.spo2, weightKg: form.weightKg }),
-      diagnosis: form.diagnosisName.trim() || form.diagnosisCode.trim() ? only({ code: form.diagnosisCode.trim(), name: form.diagnosisName.trim() }) : undefined,
+      diagnosis: form.diagnosisName.trim() ? { name: form.diagnosisName.trim() } : undefined,
       notes: form.notes, advice: form.advice, queueId,
       prescriptions: rows.filter(row => row.name || row.dose).map(row => ({ name: row.name, dose: row.dose, ongoing: row.ongoing })),
       overrideAllergy: confirmed, overrideReason: confirmed ? reason : undefined,
@@ -287,7 +287,7 @@ export function ExamDialog({ record, queueId, open, onClose, onSaved }: { record
         </div>
         {e.vitals && <p role="alert" className="text-sm text-danger">{e.vitals}</p>}
       </fieldset>
-      <DiagnosisInputs code={form.diagnosisCode} name={form.diagnosisName} error={e.diagnosis} onChange={value => setForm(current => ({ ...current, diagnosisCode: value.code, diagnosisName: value.name }))} />
+      <DiagnosisInputs name={form.diagnosisName} error={e.diagnosis} onChange={value => setForm(current => ({ ...current, diagnosisName: value }))} />
       <TextAreaField label="Ghi chú khám" value={form.notes} onChange={set("notes")} error={e.notes} rows={3} />
       <fieldset className="space-y-2"><legend className="text-sm font-medium text-ink">Thuốc kê</legend>
         {rows.map((row, index) => (
@@ -349,22 +349,22 @@ export function ReferralDialog({ record, open, onClose, onSaved }: { record: Pat
   const { settings } = useSession();
   const { notify } = useToast();
   const submit = useSubmit<{ referralId: string; record: PatientRecord }>();
-  const [form, setForm] = useState({ toFacility: "", urgency: "routine", reason: "", diagnosisCode: "", diagnosisName: "", treatmentGiven: "" });
+  const [form, setForm] = useState({ toFacility: "", urgency: "routine", reason: "", diagnosisName: "", treatmentGiven: "" });
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm(value => ({ ...value, [key]: event.target.value }));
-  const close = () => { setForm({ toFacility: "", urgency: "routine", reason: "", diagnosisCode: "", diagnosisName: "", treatmentGiven: "" }); submit.reset(); onClose(); };
+  const close = () => { setForm({ toFacility: "", urgency: "routine", reason: "", diagnosisName: "", treatmentGiven: "" }); submit.reset(); onClose(); };
   const e = submit.errors;
   return (
     <FormDialog open={open} title={`Lập phiếu chuyển tuyến · ${record.patientName}`} onClose={close} submit={submit} submitLabel="Lập phiếu"
       onSubmit={() => submit.run(() => addReferral(settings, record.patientId, {
         toFacility: form.toFacility, urgency: form.urgency, reason: form.reason, treatmentGiven: form.treatmentGiven,
-        provisionalDiagnosis: form.diagnosisName.trim() || form.diagnosisCode.trim() ? only({ code: form.diagnosisCode.trim(), name: form.diagnosisName.trim() }) : undefined,
+        provisionalDiagnosis: form.diagnosisName.trim() ? { name: form.diagnosisName.trim() } : undefined,
       }), result => { notify(`Đã lập phiếu ${result.referralId}`, "ok"); close(); onSaved(result); })}>
       <div className="grid gap-4 sm:grid-cols-[1fr_11rem]">
         <SelectField label="Chuyển đến" required value={form.toFacility} onChange={set("toFacility")} options={HOSPITAL_OPTIONS} placeholder="Chọn bệnh viện" error={e.toFacility} />
         <SelectField label="Mức độ" required value={form.urgency} onChange={set("urgency")} options={URGENCY_OPTIONS} error={e.urgency} />
       </div>
       <TextAreaField label="Lý do chuyển tuyến" required rows={3} value={form.reason} onChange={set("reason")} error={e.reason} />
-      <DiagnosisInputs nameLabel="Chẩn đoán sơ bộ" code={form.diagnosisCode} name={form.diagnosisName} error={e.provisionalDiagnosis} onChange={value => setForm(current => ({ ...current, diagnosisCode: value.code, diagnosisName: value.name }))} />
+      <DiagnosisInputs nameLabel="Chẩn đoán sơ bộ" name={form.diagnosisName} error={e.provisionalDiagnosis} onChange={value => setForm(current => ({ ...current, diagnosisName: value }))} />
       <TextAreaField label="Đã xử trí tại trạm" rows={2} value={form.treatmentGiven} onChange={set("treatmentGiven")} error={e.treatmentGiven} />
       <p className="text-sm text-muted">Phiếu kèm thông tin dị ứng của người bệnh. Bệnh viện chỉ xem hồ sơ qua Junctura khi người bệnh đồng ý.</p>
       <Unplaced errors={e} shown={["toFacility", "urgency", "reason", "provisionalDiagnosis", "treatmentGiven"]} />
@@ -416,16 +416,16 @@ export function ConditionDialog({ record, open, onClose, onSaved }: { record: Pa
   const { settings } = useSession();
   const { notify } = useToast();
   const submit = useSubmit<PatientRecord>();
-  const [form, setForm] = useState({ name: "", code: "", since: "" });
+  const [form, setForm] = useState({ name: "", since: "" });
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm(value => ({ ...value, [key]: event.target.value }));
-  const close = () => { setForm({ name: "", code: "", since: "" }); submit.reset(); onClose(); };
+  const close = () => { setForm({ name: "", since: "" }); submit.reset(); onClose(); };
   const e = submit.errors;
   return (
     <FormDialog open={open} title={`Thêm bệnh mạn tính · ${record.patientName}`} onClose={close} submit={submit} submitLabel="Thêm bệnh"
       onSubmit={() => submit.run(() => addCondition(settings, record.patientId, only(form)), saved => { notify("Đã thêm bệnh mạn tính", "ok"); close(); onSaved(saved); })}>
-      <DiagnosisInputs nameLabel="Tên bệnh" code={form.code} name={form.name} error={e.name} onChange={value => setForm(current => ({ ...current, code: value.code, name: value.name }))} />
+      <DiagnosisInputs nameLabel="Tên bệnh" name={form.name} error={e.name} onChange={value => setForm(current => ({ ...current, name: value }))} />
       <TextField label="Bắt đầu từ" required type="date" value={form.since} onChange={set("since")} error={e.since} />
-      <Unplaced errors={e} shown={["name", "code", "since"]} />
+      <Unplaced errors={e} shown={["name", "since"]} />
     </FormDialog>
   );
 }

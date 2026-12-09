@@ -36,7 +36,7 @@ export const fixture = {
       },
       {
         subject: "s-2", patientId: "P0002", patientName: "Trần Thị Bình", birthYear: 1975, sex: "female", ward: "Hòa Khánh Bắc",
-        allergies: [], chronicConditions: [], currentMedications: [], encounters: [{ date: "2026-10-30", reason: "Ho", diagnosis: { code: "J06.9", name: "Viêm đường hô hấp trên" } }],
+        allergies: [], chronicConditions: [], currentMedications: [], encounters: [{ date: "2026-10-30", reason: "Ho", diagnosis: { name: "Viêm đường hô hấp trên" } }],
         vaccinations: [
           { vaccine: "Vắc xin cúm mùa", code: "141", date: "2025-09-01", doseNumber: 1 },
           { vaccine: "Vắc xin viêm gan B", code: "43", date: "2026-10-10", doseNumber: 1 },
@@ -44,7 +44,7 @@ export const fixture = {
         ],
       },
     ],
-    referrals: [{ referralId: "CT-1", subject: "s-1", issuedAt: "2026-10-28T08:00:00.000Z", toFacility: "Bệnh viện", urgency: "urgent", reason: "Đau ngực", provisionalDiagnosis: { code: "R07.4", name: "Đau ngực" }, fromFacility: "Trạm Y tế thử nghiệm" }],
+    referrals: [{ referralId: "CT-1", subject: "s-1", issuedAt: "2026-10-28T08:00:00.000Z", toFacility: "Bệnh viện", urgency: "urgent", reason: "Đau ngực", provisionalDiagnosis: { name: "Đau ngực" }, fromFacility: "Trạm Y tế thử nghiệm" }],
   },
   accounts: {
     users: [

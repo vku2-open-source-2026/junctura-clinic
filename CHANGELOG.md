@@ -9,6 +9,8 @@ Tài liệu này ghi lại mọi thay đổi đáng chú ý của Junctura Clini
 
 ## Unreleased
 
+- Upgrade health contracts to 3.0.0, store diagnoses and allergens as FHIR text, and check prescriptions against registry drug groups.
+
 - Store clinical data as validated FHIR R4 resources, provide FHIR referral and allergy bundles, and route referrals to the selected hospital.
 
 ## 0.6.0
@@ -60,7 +62,7 @@ Tài liệu này ghi lại mọi thay đổi đáng chú ý của Junctura Clini
 - **Chính sách dự án** gồm `SECURITY.md`, `CODE_OF_CONDUCT.md` và `THIRD-PARTY.md`. NOTICE dẫn chiếu đến các tài liệu này.
 - **Tiếp nhận** bổ sung số bảo hiểm y tế (BHYT) trên hồ sơ. Tự động ưu tiên trẻ dưới 6 tuổi và người từ 60 tuổi trở lên. Trang tự lấy số `/lay-so` có mã QR để mở trên điện thoại. Trang này và bảng phòng chờ `/bang-so` chỉ hiển thị số thứ tự. Các endpoint công khai giới hạn tần suất yêu cầu và chỉ phản hồi khi họ tên và năm sinh khớp đúng một hồ sơ.
 - **Theo dõi chuyển tuyến** hiển thị trạng thái đã lập phiếu, đã tiếp nhận, đã hoàn tất hoặc đã hủy. Dựa trên các lệnh gọi `referral-summary` đã được trả lời, hệ thống cho biết bệnh viện đã đọc phiếu qua Junctura hay chưa, đọc bao nhiêu lần và vào lúc nào.
-- **Danh mục** cung cấp gợi ý mã ICD-10 và thuốc trong biểu mẫu khám, dựa trên các danh sách mẫu ngắn.
+- **Danh mục** cung cấp gợi ý chẩn đoán và thuốc trong biểu mẫu khám, dựa trên các danh sách mẫu ngắn.
 - **Báo cáo** dành cho quản lý trạm, dùng quyền mới `report`. Báo cáo chỉ hiển thị số liệu đếm, gồm số ca theo ngày, nhóm bệnh, phường, nhóm tuổi và số lượt tiêm chủng. Có thể tải xuống dưới dạng CSV.
 - **Điểm làm việc** cho phép một cơ sở có nhiều điểm làm việc, mỗi điểm có hàng đợi riêng. Có trang quản lý các điểm làm việc.
 - **Khung tóm tắt bằng AI** mặc định tắt. Tính năng này cần `AI_SUMMARY_URL/KEY/MODEL` và loại thông tin định danh khỏi nội dung gửi cho AI. Bản tóm tắt có nhãn "cần xem lại". Khi gặp lỗi, hệ thống dùng bản tóm tắt theo mẫu. Thêm thư viện `qrcode` (MIT).

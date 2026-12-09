@@ -271,17 +271,17 @@ test("Clinic web workflows", async t => {
     assert.ok(within(slip).getByText("ĐÃ HỦY"));
   });
 
-  await t.test("the exam sends a code entered alone and shows the required-name error", async subtest => {
+  await t.test("the exam sends the diagnosis name and shows its field error", async subtest => {
     subtest.after(cleanup);
     subtest.mock.method(globalThis, "fetch", async (_path, options) => {
-      assert.deepEqual(JSON.parse(options.body).diagnosis, { code: "I10" });
-      return Response.json({ error: "invalid", fields: { diagnosis: "Chẩn đoán không được để trống." } }, { status: 422 });
+      assert.deepEqual(JSON.parse(options.body).diagnosis, { name: "X" });
+      return Response.json({ error: "invalid", fields: { diagnosis: "Chẩn đoán phải có ít nhất 2 ký tự." } }, { status: 422 });
     });
     open(ExamDialog, patient);
-    fireEvent.change(screen.getByLabelText("Mã bệnh"), { target: { value: "I10" } });
+    fireEvent.change(screen.getByLabelText("Chẩn đoán"), { target: { value: "X" } });
     fireEvent.click(screen.getByRole("button", { name: "Lưu lượt khám" }));
-    assert.ok(await screen.findByText("Chẩn đoán không được để trống."));
-    assert.equal(screen.getByLabelText("Mã bệnh").value, "I10");
+    assert.ok(await screen.findByText("Chẩn đoán phải có ít nhất 2 ký tự."));
+    assert.equal(screen.getByLabelText("Chẩn đoán").value, "X");
   });
 
   await t.test("staff can read and find localized details in earlier audit entries", async subtest => {

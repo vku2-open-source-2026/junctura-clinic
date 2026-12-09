@@ -44,7 +44,7 @@ test("an allowed call redeems the ticket and answers exactly { output } that fit
     assert.deepEqual(validateValue(getContract("allergy-list").outputSchema, body.output), []);
     const [patient, allergy] = body.output.entry.map(item => item.resource);
     assert.deepEqual(patient, { resourceType: "Patient", id: "P0001" });
-    assert.equal(allergy.code.text, "Penicillin");
+    assert.deepEqual(allergy.code, { text: "Penicillin" });
     assert.equal(allergy.patient.reference, "Patient/P0001");
     assert.deepEqual(app.calls, [{ authorization: TICKET, invocationId: "inv-1", input: {} }]);
   } finally { await app.close(); }
@@ -92,7 +92,8 @@ test("referral-summary finds the person's own referral and nobody else's", async
     const resources = own.body.output.entry.map(item => item.resource);
     assert.deepEqual(resources.map(item => item.resourceType), ["ServiceRequest", "Condition", "Encounter", "Patient"]);
     assert.equal(resources[0].performer[0].reference, "Organization/benh-vien-a");
-    assert.equal(resources[1].code.coding[0].code, "R07.4");
+    assert.deepEqual(resources[1].code, { text: "Đau ngực" });
+    assert.deepEqual(resources[0].reasonCode, [{ text: "Đau ngực" }]);
     assert.equal((await app.call("referral-summary", { referralId: "CT-404" })).status, 404);
   } finally { await app.close(); }
   const other = await start({ context: { purpose: "referral_intake", dataSubject: "s-2" } });

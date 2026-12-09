@@ -37,7 +37,7 @@ const SEVERITY = ["mild", "moderate", "severe"];
 const URGENCY = ["routine", "urgent", "emergency"];
 
 const strict = { strict: true };
-const diagnosis = label => object({ code: text("Mã bệnh", { max: 12, required: false }), name: text(label, { min: 2, max: 120 }) }, strict);
+const diagnosis = label => object({ name: text(label, { min: 2, max: 120 }) }, strict);
 const override = { overrideAllergy: bool, overrideReason: text("Lý do kê thuốc dù có cảnh báo dị ứng", { min: 5, max: 200, required: false }) };
 const needReason = input => {
   if (input.overrideAllergy && !input.overrideReason) throw new ValidationError({ overrideReason: "Nhập lý do kê thuốc dù có cảnh báo dị ứng." });
@@ -263,7 +263,7 @@ export function createApp({ config, data, verifier, summarizer }) {
       if (method !== "POST") return [405, { error: "method-not-allowed" }];
       if (part === "conditions") {
         need(user, "exam");
-        return [201, await data.addCondition(id, check(body, { code: text("Mã bệnh", { max: 12, required: false }), name: text("Tên bệnh", { min: 2, max: 120 }), since: future("Ngày bắt đầu", true) }, strict), user)];
+        return [201, await data.addCondition(id, check(body, { name: text("Tên bệnh", { min: 2, max: 120 }), since: future("Ngày bắt đầu", true) }, strict), user)];
       }
       if (part === "medications") {
         need(user, "exam");
