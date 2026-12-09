@@ -9,6 +9,7 @@ Tài liệu này ghi lại mọi thay đổi đáng chú ý của Junctura Clini
 
 ## Unreleased
 
+- Build referral bundles with the patient's name, gender, birth year, ongoing conditions and treatment given (health contracts 3.2.0).
 - Register Core-compatible FHIR collection schemas after upgrading existing clinical records in place.
 
 - Upgrade health contracts to 3.0.0, store diagnoses and allergens as FHIR text, and check prescriptions against registry drug groups.

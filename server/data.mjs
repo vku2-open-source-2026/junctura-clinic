@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
-import { buildBundle, buildPatient } from "@junctura/health-contracts/fhir";
+import { buildBundle, buildCondition, buildPatient, buildServiceRequest } from "@junctura/health-contracts/fhir";
 import { clinicalCollections, clinicalProperties, decodeClinicalRow, encodeClinicalRow, HOSPITALS, textOnlyClinicalRow } from "./clinical-fhir.mjs";
 import { findAllergyConflicts, fold as foldAllergen } from "./allergy-rules.mjs";
 import { DomainError } from "./errors.mjs";
@@ -261,7 +261,10 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
     .sort((a, b) => b.date.localeCompare(a.date) || Number(b.seq) - Number(a.seq))[0];
 
   function capabilityBundle(state, patientId, slug, input) {
-    const patient = buildPatient({ id: patientId }, slug);
+    const row = patientRow(state, patientId);
+    const patient = slug === "referral-summary" && row
+      ? buildPatient({ id: patientId, name: [{ text: row.name }], gender: row.sex, birthDate: String(row.birth_year) }, slug)
+      : buildPatient({ id: patientId }, slug);
     if (slug === "allergy-list") {
       const resources = state.allergies.filter(item => item.patient_id === patientId)
         .sort((a, b) => Number(a.seq) - Number(b.seq)).map(item => item.resource);
@@ -276,7 +279,19 @@ export async function createClinicData({ client, clinic, accounts, today, now = 
     if (!encounter) return null;
     const diagnosis = referral.diagnosis ?? encounter.diagnosis;
     if (!diagnosis) return null;
-    return buildBundle([referral.resource, diagnosis, encounter.resource, patient], slug);
+    const chronic = state.conditions.filter(item => item.patient_id === patientId)
+      .sort((a, b) => a.since.localeCompare(b.since) || Number(a.seq) - Number(b.seq))
+      .map(item => buildCondition({
+        id: `chronic-${patientId}-${item.seq}`, subject: { reference: `Patient/${patientId}` }, code: { text: item.name },
+        clinicalStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/condition-clinical", code: "active" }] },
+        onsetDateTime: item.since,
+      }, slug));
+    const request = buildServiceRequest({
+      ...referral.resource,
+      reasonReference: [{ reference: `Condition/${diagnosis.id}` }],
+      ...(referral.treatment_given ? { note: [{ text: referral.treatment_given }] } : {}),
+    }, slug);
+    return buildBundle([request, diagnosis, ...chronic, encounter.resource, patient], slug);
   }
 
   function getFrom(state, patientId) {

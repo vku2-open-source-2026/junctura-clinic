@@ -94,6 +94,9 @@ test("referral-summary finds the person's own referral and nobody else's", async
     assert.equal(resources[0].performer[0].reference, "Organization/benh-vien-a");
     assert.deepEqual(resources[1].code, { text: "Đau ngực" });
     assert.deepEqual(resources[0].reasonCode, [{ text: "Đau ngực" }]);
+    assert.equal(resources[0].reasonReference[0].reference, `Condition/${resources[1].id}`);
+    const patient = resources.at(-1);
+    assert.ok(patient.name[0].text && patient.gender && patient.birthDate);
     assert.equal((await app.call("referral-summary", { referralId: "CT-404" })).status, 404);
   } finally { await app.close(); }
   const other = await start({ context: { purpose: "referral_intake", dataSubject: "s-2" } });
